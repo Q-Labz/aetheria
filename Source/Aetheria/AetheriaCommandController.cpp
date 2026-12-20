@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCommandController.h"
+#include "AetheriaStarChartHolo.h"
 #include "AetheriaBridgeDirector.h"
 #include "AetheriaCommandWidgets.h"
 #include "AetheriaGameInstance.h"
@@ -162,6 +163,20 @@ void AAetheriaCommandController::ShowStarMap()
 		}
 	}
 
+	// the hologram over the holotable: build the act's chart, look through its camera, let the mouse reach it
+	if (AAetheriaStarChartHolo* Holo = AAetheriaStarChartHolo::Find(this))
+	{
+		Holo->Rebuild();
+		Holo->SetInteractive(true);
+		SetViewTargetWithBlend(Holo, 0.8f, VTBlend_Cubic);
+		bEnableClickEvents = true;
+		bEnableMouseOverEvents = true;
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
+	}
+
 	AutosaveIfIdle();
 }
 
@@ -200,6 +215,13 @@ void AAetheriaCommandController::PlaySequence(FName Row, FName AfterKey)
 
 void AAetheriaCommandController::PlayLines(const TArray<FS_Line>& Lines, FName AfterKey)
 {
+	// a dialogue may open over the star map: the hologram under it stops reacting to the mouse
+	if (AAetheriaStarChartHolo* Holo = AAetheriaStarChartHolo::Find(this))
+	{
+		Holo->SetInteractive(false);
+	}
+	bEnableClickEvents = false;
+	bEnableMouseOverEvents = false;
 	UClass* Class = DialogueClass.LoadSynchronous();
 	UAetheriaDialogue* Dialogue = Class ? CreateWidget<UAetheriaDialogue>(this, Class) : nullptr;
 	AfterDialogue = AfterKey;
@@ -669,6 +691,13 @@ void AAetheriaCommandController::OnLineShown(E_Speaker Speaker)
 
 void AAetheriaCommandController::ShowShot(FName Shot)
 {
+	// any other screen takes the view back from the hologram and stops it taking clicks or hover
+	if (AAetheriaStarChartHolo* Holo = AAetheriaStarChartHolo::Find(this))
+	{
+		Holo->SetInteractive(false);
+	}
+	bEnableClickEvents = false;
+	bEnableMouseOverEvents = false;
 	if (Director && !Shot.IsNone())
 	{
 		Director->ShowShot(Shot);
