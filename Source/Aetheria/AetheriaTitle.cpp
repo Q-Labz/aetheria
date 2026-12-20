@@ -158,7 +158,7 @@ AAetheriaCameraDrift::AAetheriaCameraDrift()
 	Camera = CreateDefaultSubobject<UCineCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Root);
 	Camera->CurrentFocalLength = 35.0f;
-	Camera->CurrentAperture = 16.0f;
+	Camera->CurrentAperture = 2.8f;
 	Camera->FocusSettings.FocusMethod = ECameraFocusMethod::DoNotOverride;
 }
 
