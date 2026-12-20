@@ -523,3 +523,8 @@ void AAetheriaStarChartHolo::Tick(float DeltaSeconds)
 		}
 	}
 }
+
+// ---- Landing markers (stubs) ----
+
+void AAetheriaStarChartHolo::RefreshMarkers(const UAetheriaGameInstance* Campaign) {}
+bool AAetheriaStarChartHolo::HasMarker(FName NodeID) const { return false; }

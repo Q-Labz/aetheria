@@ -1398,3 +1398,5 @@ void UAetheriaStarMap::HandleHoloStarClicked(FName NodeID)
 void UAetheriaStarMap::HandleHoloStarHovered(FName NodeID)
 {
 }
+
+void UAetheriaStarMap::HandleCrew() {}

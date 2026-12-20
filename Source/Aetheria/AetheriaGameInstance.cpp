@@ -819,3 +819,16 @@ void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission)
 {
 	StoryFlags.Add(AetheriaSurfaceFlags::Declined(Mission));
 }
+
+// ---- Crew bonds and side quests (stubs: filled in by the crew bonds plan) ----
+
+FName UAetheriaGameInstance::LandingAvailable(FName Node) const { return NAME_None; }
+UDataTable* UAetheriaGameInstance::GetCrewProfiles() const { return nullptr; }
+UDataTable* UAetheriaGameInstance::GetCrewTalks() const { return nullptr; }
+const FS_CrewProfile* UAetheriaGameInstance::GetCrewProfile(E_Speaker Officer) const { return nullptr; }
+TArray<FName> UAetheriaGameInstance::AvailableCrewTalks(E_Speaker Officer) const { return {}; }
+FName UAetheriaGameInstance::RomanceState(E_Speaker Officer) const { return NAME_None; }
+FString UAetheriaGameInstance::OfficerKey(E_Speaker Officer)
+{
+	return StaticEnum<E_Speaker>()->GetNameStringByValue(static_cast<int64>(Officer));
+}

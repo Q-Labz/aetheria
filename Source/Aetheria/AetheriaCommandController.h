@@ -150,6 +150,14 @@ public:
 	/** Called by a data council when the Captain decides */
 	void OnCouncilChosen(FName Council, const FS_CouncilOption& Opt);
 
+	/** The crew roster: bands, bonds and the talks on offer */
+	UFUNCTION(BlueprintCallable, Category="Crew")
+	void ShowCrewRoster();
+
+	/** Holds a talk (DT_CrewTalks row) as its council; the flow returns to the star map after it */
+	UFUNCTION(BlueprintCallable, Category="Crew")
+	void OpenCrewTalk(FName Talk);
+
 	/** Ground mission offer: autosave, landing sequence, then Go down / Pull back */
 	UFUNCTION(BlueprintCallable, Category="Surface")
 	void ShowSurfaceOffer(FName Mission);

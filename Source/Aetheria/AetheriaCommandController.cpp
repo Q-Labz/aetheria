@@ -880,3 +880,8 @@ void AAetheriaCommandController::ReturnFromSurface()
 		ContinueNode();
 	}
 }
+
+// ---- Crew bonds (stubs) ----
+
+void AAetheriaCommandController::ShowCrewRoster() {}
+void AAetheriaCommandController::OpenCrewTalk(FName Talk) {}

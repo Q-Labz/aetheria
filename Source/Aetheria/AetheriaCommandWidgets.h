@@ -250,6 +250,7 @@ protected:
 	UFUNCTION() void HandleOrderRefit();
 	UFUNCTION() void HandleOrderSpire();
 	/** The hologram chart over the holotable: clicks select, hovers are its own */
+	UFUNCTION() void HandleCrew();
 	UFUNCTION() void HandleHoloStarClicked(FName NodeID);
 	UFUNCTION() void HandleHoloStarHovered(FName NodeID);
 	void Order(FName Kind);
@@ -287,6 +288,13 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> AdvisorBark;
+
+	/** "Landing available: ..." for the selected star */
+	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> LandingLine;
+
+	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
+	TObjectPtr<UButton> CrewButton;
 
 	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
 	TObjectPtr<UButton> LeapButton;

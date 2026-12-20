@@ -36,6 +36,10 @@ struct FS_SurfaceMission : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface Mission")
 	FText Title;
 
+	/** An optional side landing (marked on the chart), not part of the main story */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface Mission")
+	bool bSideQuest = false;
+
 	/** The surface level the mission plays in */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface Mission")
 	TSoftObjectPtr<UWorld> Level;

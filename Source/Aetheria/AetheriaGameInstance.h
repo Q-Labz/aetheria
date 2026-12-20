@@ -157,6 +157,33 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Surface")
 	void MarkSurfaceDeclined(FName Mission);
 
+	/** The landing (DT_SurfaceMissions row) still on offer at a node of the current act, or None */
+	UFUNCTION(BlueprintPure, Category="Surface")
+	FName LandingAvailable(FName Node) const;
+
+	// ---- Crew bonds ----
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Data")
+	TSoftObjectPtr<UDataTable> CrewProfilesTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Data")
+	TSoftObjectPtr<UDataTable> CrewTalksTable;
+
+	UDataTable* GetCrewProfiles() const;
+	UDataTable* GetCrewTalks() const;
+	const FS_CrewProfile* GetCrewProfile(E_Speaker Officer) const;
+
+	/** Talks (DT_CrewTalks rows) on offer with an officer now, in table order */
+	UFUNCTION(BlueprintPure, Category="Crew")
+	TArray<FName> AvailableCrewTalks(E_Speaker Officer) const;
+
+	/** None, Active or Ended (flags Romance_<Officer>_Active / _Ended) */
+	UFUNCTION(BlueprintPure, Category="Crew")
+	FName RomanceState(E_Speaker Officer) const;
+
+	/** Speaker name used in flags and table rows, e.g. TalaVane */
+	static FString OfficerKey(E_Speaker Officer);
+
 	// ---- Data ----
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Data")

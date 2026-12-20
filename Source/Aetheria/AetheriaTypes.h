@@ -404,6 +404,58 @@ struct FS_Battle : public FTableRowBase
 	TMap<E_Background, FName> BackgroundAftermath;
 };
 
+/** DT_CrewProfiles row (row name = the officer's speaker name, e.g. TalaVane): who they are, and whether they are open to romance */
+USTRUCT(BlueprintType)
+struct FS_CrewProfile : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	E_Speaker Officer = E_Speaker::TalaVane;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	FText Role;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	FText Profile;
+
+	/** Open to a romance the Captain chooses to open; a character never forces it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	bool bRomanceable = false;
+
+	/** Why or why not, in their own terms (shown in the roster) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	FText RomanceNote;
+};
+
+/** DT_CrewTalks row: a private talk with an officer, held as a council (DT_Councils row) once */
+USTRUCT(BlueprintType)
+struct FS_CrewTalk : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	E_Speaker Officer = E_Speaker::TalaVane;
+
+	/** The council (DT_Councils row) the talk plays as */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	FName Council = NAME_None;
+
+	/** Loyalty needed for the talk to be offered (-1000: none) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	int32 MinLoyalty = -1000;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	TArray<FName> RequiredFlags;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	TArray<FName> ForbiddenFlags;
+
+	/** Offered whatever the loyalty (ending a romance is always possible) and held again each time its flags hold */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	bool bAlwaysAvailable = false;
+};
+
 /** A supply shipment on its way from Outpost One */
 USTRUCT(BlueprintType)
 struct FS_Shipment
