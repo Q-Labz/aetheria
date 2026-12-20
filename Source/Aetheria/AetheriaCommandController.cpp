@@ -157,6 +157,17 @@ void AAetheriaCommandController::ShowStarMap()
 			FocusWidget(Map);
 		}
 	}
+
+	AutosaveIfIdle();
+}
+
+bool AAetheriaCommandController::IsIdleForSave() const
+{
+	return false;
+}
+
+void AAetheriaCommandController::AutosaveIfIdle()
+{
 }
 
 void AAetheriaCommandController::PlaySequence(FName Row, FName AfterKey)

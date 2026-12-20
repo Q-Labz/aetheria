@@ -407,9 +407,9 @@ struct FS_Shipment
 	GENERATED_BODY()
 
 	/** BioGel, Seeds, Refit or Spire */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Supply")
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Supply")
 	FName Kind;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Supply")
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Supply")
 	int32 ArrivesAfterLeaps = 0;
 };
