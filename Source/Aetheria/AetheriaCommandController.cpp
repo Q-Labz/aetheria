@@ -60,6 +60,10 @@ void AAetheriaCommandController::BeginPlay()
 	UseCommandCamera();
 	FocusWidget(nullptr);
 
+	if (GI)
+	{
+		GI->ApplyAudioSettings();
+	}
 	if (!GI)
 	{
 		UE_LOG(LogAetheria, Error, TEXT("PC_Command needs BP_AetheriaGameInstance as the Game Instance."));
@@ -156,6 +160,22 @@ void AAetheriaCommandController::ShowStarMap()
 			Map->AddToViewport();
 			FocusWidget(Map);
 		}
+	}
+
+	AutosaveIfIdle();
+}
+
+bool AAetheriaCommandController::IsIdleForSave() const
+{
+	return GI && PendingNextCouncil.IsNone() && PendingStartBattle.IsNone() && PendingAftermath.IsNone()
+		&& GI->PendingBattle.IsNone();
+}
+
+void AAetheriaCommandController::AutosaveIfIdle()
+{
+	if (IsIdleForSave() && !GI->SaveCampaign())
+	{
+		UE_LOG(LogAetheria, Warning, TEXT("Autosave failed."));
 	}
 }
 

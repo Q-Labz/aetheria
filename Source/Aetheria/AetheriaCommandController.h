@@ -83,6 +83,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void ShowStarMap();
 
+	/** Whether the campaign is at rest: nothing queued on the controller and no battle pending (the only state a load restores exactly) */
+	UFUNCTION(BlueprintPure, Category="Save")
+	bool IsIdleForSave() const;
+
+	/** Saves the campaign if it is at rest; called whenever the star map comes up */
+	UFUNCTION(BlueprintCallable, Category="Save")
+	void AutosaveIfIdle();
+
 	/** Plays a DT_Sequences row, then continues with AfterKey */
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void PlaySequence(FName Row, FName AfterKey);
