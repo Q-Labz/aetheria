@@ -46,4 +46,13 @@ private:
 	void BuildDefaultLayout();
 
 	float CommLeft = 0.0f;
+
+	/** Lines waiting for the current one to finish */
+	TArray<TPair<E_Speaker, FText>> CommQueue;
+
+	void DisplayComm(E_Speaker Speaker, const FText& Line);
+
+public:
+	/** Lines still waiting to be shown (for tests) */
+	int32 GetQueuedCommCount() const { return CommQueue.Num(); }
 };

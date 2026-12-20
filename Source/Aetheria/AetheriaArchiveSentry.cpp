@@ -45,6 +45,7 @@ void AAetheriaArchiveSentry::BeginPlay()
 	{
 		SetActorHiddenInGame(true);
 		SetActorEnableCollision(false);
+		GetCharacterMovement()->DisableMovement(); // without collision a Character finds no floor and falls
 	}
 }
 
@@ -57,6 +58,7 @@ void AAetheriaArchiveSentry::Wake()
 	bDormant = false;
 	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	SinceFire = 0.0f; // a moment before the first shot
 }
 
@@ -152,6 +154,7 @@ void AAetheriaArchiveSentry::ResetToSpawn()
 	}
 	SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::ResetPhysics);
 	Health->Restore();
+	bHasSeenCaptain = false; // a fresh attempt: the patrol has not seen this one
 	TelegraphLeft = -1.0f;
 	SinceFire = FireInterval;
 	if (AAetheriaSentryAIController* Brain = Cast<AAetheriaSentryAIController>(GetController()))
@@ -169,6 +172,7 @@ void AAetheriaArchiveSentry::HandleDowned()
 {
 	TelegraphLeft = -1.0f;
 	SetActorEnableCollision(false);
+	GetCharacterMovement()->DisableMovement(); // the body stays where it fell
 	if (AAetheriaSentryAIController* Brain = Cast<AAetheriaSentryAIController>(GetController()))
 	{
 		Brain->StopMovement();

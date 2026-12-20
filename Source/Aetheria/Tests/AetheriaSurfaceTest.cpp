@@ -13,6 +13,8 @@
 #include "AetheriaSaveGame.h"
 #include "AetheriaScanTargetComponent.h"
 #include "AetheriaSurfaceBolt.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "AetheriaSurfaceOffer.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -535,6 +537,116 @@ bool FAetheriaSurfaceCoreTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("Seen on the quiet route: ambush wakes"), Ambush->bDormant);
 		TestFalse(TEXT("Woken sentry is visible"), Ambush->IsHidden());
 	}
+	return true;
+}
+
+// ---- Review fixes ----
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceOfferFallbackTest, "Aetheria.Surface.Fixes.OfferHasAFallback",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceOfferFallbackTest::RunTest(const FString& Parameters)
+{
+	// the bridge must always be able to put the question; it never declines for the player
+	TestFalse(TEXT("The offer screen's C++ class can be created on its own"),
+		UAetheriaSurfaceOffer::StaticClass()->HasAnyClassFlags(CLASS_Abstract));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceDormantStillTest, "Aetheria.Surface.Fixes.DormantSentryHoldsStill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceDormantStillTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	AAetheriaArchiveSentry* Ambush = World->SpawnActor<AAetheriaArchiveSentry>(FVector(0.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+	Ambush->bDormant = true;
+	Ambush->DispatchBeginPlay();
+	UCharacterMovementComponent* Move = Ambush->GetCharacterMovement();
+	TestEqual(TEXT("A dormant sentry does not move (or fall through the floor)"), Move->MovementMode.GetValue(), MOVE_None);
+	Ambush->Wake();
+	TestEqual(TEXT("Woken, it walks"), Move->MovementMode.GetValue(), MOVE_Walking);
+	Ambush->Health->ApplyDamage(10000.0f);
+	TestTrue(TEXT("Killed"), Ambush->IsDead());
+	TestEqual(TEXT("A dead sentry does not move (or fall through the floor)"), Move->MovementMode.GetValue(), MOVE_None);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceResetForgetsTest, "Aetheria.Surface.Fixes.ResetForgetsCaptain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceResetForgetsTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	AAetheriaArchiveSentry* Patrol = SpawnStarted<AAetheriaArchiveSentry>(TestWorld.World, FVector(0.0f, 0.0f, 200.0f));
+	Patrol->bHasSeenCaptain = true;
+	Patrol->ResetToSpawn();
+	TestFalse(TEXT("After a checkpoint restart the patrol has not seen this attempt"), Patrol->bHasSeenCaptain);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceLateLockTest, "Aetheria.Surface.Fixes.LateLockKeepsCheckpoint",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceLateLockTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+	AAetheriaMissionTrigger* Quiet = SpawnStarted<AAetheriaMissionTrigger>(World, FVector(-400.0f, 0.0f, 0.0f));
+	AAetheriaMissionTrigger* Fought = SpawnStarted<AAetheriaMissionTrigger>(World, FVector(400.0f, 0.0f, 0.0f));
+	Quiet->Action = E_MissionTriggerAction::LockQuiet;
+	Fought->Action = E_MissionTriggerAction::LockFought;
+	Quiet->Fire();
+	AActor* Later = SpawnStarted<AAetheriaMissionTrigger>(World, FVector(0.0f, 900.0f, 0.0f));
+	Director->SetCheckpoint(Later); // e.g. the core
+	Fought->Fire(); // walking back up the gallery ramp after the core
+	TestEqual(TEXT("Route stays Quiet"), Director->GetRoute(), E_SurfaceRoute::Quiet);
+	TestEqual(TEXT("The losing route's lock does not move the checkpoint back"), Director->GetCheckpoint(), Later);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceCoreNeedsRouteTest, "Aetheria.Surface.Fixes.CoreNeedsRoute",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceCoreNeedsRouteTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+	Director->CampaignOverride = NewObject<UAetheriaGameInstance>();
+	AAetheriaMissionInteractable* Core = SpawnStarted<AAetheriaMissionInteractable>(World, FVector(200.0f, 0.0f, 0.0f));
+	Core->Tags.Remove(TEXT("Interactable"));
+	Core->OnInteract();
+	TestFalse(TEXT("No route chosen at the fork: the core is not taken"), Core->IsUsed());
+	TestTrue(TEXT("...and stays usable"), Core->ActorHasTag(TEXT("Interactable")));
+	TestNotEqual(TEXT("Mission not at extraction"), Director->GetBeat(), E_MissionBeat::Extraction);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceFatalFallTest, "Aetheria.Surface.Fixes.FatalFall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceFatalFallTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+	AActor* Checkpoint = SpawnStarted<AAetheriaMissionTrigger>(World, FVector(0.0f, 0.0f, 3000.0f));
+	Director->SetCheckpoint(Checkpoint);
+	AAetheriaCaptainCharacter* Captain = SpawnStarted<AAetheriaCaptainCharacter>(World, FVector(5000.0f, 0.0f, 200.0f));
+	Director->CaptainOverride = Captain;
+
+	Captain->GetCharacterMovement()->Velocity = FVector(0.0f, 0.0f, -600.0f);
+	Captain->Landed(FHitResult());
+	TestTrue(TEXT("A jump's landing does nothing"), Captain->GetActorLocation().X > 4000.0f);
+
+	Captain->GetCharacterMovement()->Velocity = FVector(0.0f, 0.0f, -2000.0f);
+	Captain->Landed(FHitResult());
+	TestTrue(TEXT("A fall into the shaft restarts at the checkpoint"), Captain->GetActorLocation().Z > 2500.0f);
+	TestEqual(TEXT("...at full health"), Captain->Health->GetHealth(), Captain->Health->MaxHealth);
+	TestTrue(TEXT("...without the fall's speed"), Captain->GetCharacterMovement()->Velocity.Z > -100.0f);
 	return true;
 }
 

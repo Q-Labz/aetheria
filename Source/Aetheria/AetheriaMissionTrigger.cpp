@@ -63,7 +63,10 @@ void AAetheriaMissionTrigger::Fire()
 		{
 			SealDoor->SetOpen(false);
 		}
-		Director->SetCheckpoint(CheckpointPoint ? CheckpointPoint.Get() : this);
+		if (Director->GetRoute() == Want) // walking back over the other route's lock must not move the checkpoint back
+		{
+			Director->SetCheckpoint(CheckpointPoint ? CheckpointPoint.Get() : this);
+		}
 		break;
 	}
 	default:
@@ -156,7 +159,13 @@ void AAetheriaMissionInteractable::OnInteract()
 		return;
 	}
 
-	// RetrieveCore
+	// RetrieveCore: only once a route was chosen at the fork (a fall into the shaft is not a route)
+	if (Director->GetRoute() == E_SurfaceRoute::None)
+	{
+		Tags.AddUnique(TEXT("Interactable"));
+		Director->PlayComm(E_Speaker::VexAI, NSLOCTEXT("Aetheria", "CoreNoRoute", "The approach is not secured, Captain. Return to the fork and choose a route down."));
+		return;
+	}
 	bUsed = true;
 	Director->AdvanceTo(E_MissionBeat::Extraction);
 	if (CheckpointPoint)

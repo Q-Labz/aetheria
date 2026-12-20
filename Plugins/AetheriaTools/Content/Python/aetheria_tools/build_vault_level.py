@@ -238,8 +238,8 @@ def build():
         records.append(rid)
         return a
 
-    def trigger(loc, extent, action, beat=None, speaker=S.VEX_AI, line="", label=None, point=None, door=None):
-        t = B.spawn(TRIGGER, loc, 0.0, "Mission/Triggers", label)
+    def trigger(loc, extent, action, beat=None, speaker=S.VEX_AI, line="", label=None, point=None, door=None, yaw=0.0):
+        t = B.spawn(TRIGGER, loc, yaw, "Mission/Triggers", label)
         t.box.set_box_extent(unreal.Vector(*extent))
         t.set_editor_property("action", action)
         if beat is not None:
@@ -333,10 +333,12 @@ def build():
 
     # ---- the fork (pad 6), both routes
     fork = pads[6]
-    target((fork[0] + 150, fork[1], fork[2] + 100), "CP_Fork")
-    trigger((fork[0], fork[1], fork[2] + 150), (350, 350, 200), Act.CHECKPOINT, Beat.FORK, S.VEX_AI,
-            "The gallery ahead is held by four sentries, Captain. It is the faster way down.", "Trigger_Fork")
-    trigger((fork[0] + 50, fork[1] + 300, fork[2] + 150), (250, 250, 200), Act.COMM_ONLY, None, S.LYRA,
+    cp_fork = target((fork[0] + 150, fork[1], fork[2] + 100), "CP_Fork")
+    # both advisers speak as the Captain steps onto the fork pad (the HUD queues the second line),
+    # well before either route's lock point
+    trigger((fork[0], fork[1], fork[2] + 150), (560, 560, 200), Act.CHECKPOINT, Beat.FORK, S.VEX_AI,
+            "The gallery ahead is held by four sentries, Captain. It is the faster way down.", "Trigger_Fork", point=cp_fork)
+    trigger((fork[0], fork[1], fork[2] + 150), (560, 560, 200), Act.COMM_ONLY, None, S.LYRA,
             "The maintenance lattice to the left is longer and quiet, with one patrol. Your call, Captain.", "Trigger_ForkAdvice")
 
     # fight: the gallery hall inward along +x, then a ramp down to the core floor
@@ -379,10 +381,12 @@ def build():
     door_q = B.spawn(DOOR, (dq[0], dq[1], dq[2] + 175), lattice_yaw, "Mission/Doors", "Door_Lattice")
     door_q.set_actor_scale3d(unreal.Vector(0.2, 2.6, 3.5))
     door_q.panel.set_material(0, mats["glass"])
-    q = on_lattice(f_top + 0.17)
+    # the lock sits well past the door, aligned with the walkway, so the door only seals once the Captain is through
+    q = on_lattice(min(f_top + 0.30, f_bot - 0.08))
     cp_q = target((q[0], q[1], q[2] + 100), "CP_Lattice")
-    trigger((q[0], q[1], q[2] + 150), (120, 160, 200), Act.LOCK_QUIET, None, S.VEX_AI,
-            "Lattice door sealed behind us, Captain. Keep to the shadows.", "Trigger_LockQuiet", point=cp_q, door=door_q)
+    trigger((q[0], q[1], q[2] + 150), (80, 160, 200), Act.LOCK_QUIET, None, S.VEX_AI,
+            "Lattice door sealed behind us, Captain. Keep to the shadows.", "Trigger_LockQuiet", point=cp_q, door=door_q,
+            yaw=lattice_yaw)
     record(polar(R_WALK - 150, 90 - 45 * 7, pads[7][2]), "R_Maintenance1", "Maintenance lattice: the sentry rota", S.VEX_AI,
            "The sentry rota, Captain. One patrol on this lattice, on a fixed circuit.")
     record(polar(R_WALK - 150, 90 - 45 * 8, pads[8][2]), "R_Maintenance2", "Maintenance lattice: core access", S.LYRA,

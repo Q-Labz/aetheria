@@ -7,7 +7,7 @@
 #include "AetheriaSurfaceOffer.generated.h"
 
 /** "Go down / Pull back": the crew have advised; the Captain decides. WBP_SurfaceOffer is a Blueprint child. */
-UCLASS(Abstract, Blueprintable)
+UCLASS(Blueprintable)
 class UAetheriaSurfaceOffer : public UAetheriaCommandWidget
 {
 	GENERATED_BODY()

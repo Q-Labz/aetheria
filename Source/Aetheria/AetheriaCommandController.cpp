@@ -308,10 +308,14 @@ void AAetheriaCommandController::OnSequenceDone()
 		// the landing pitch is done: the Captain decides
 		UWidgetLayoutLibrary::RemoveAllWidgets(this);
 		ShowShot(Director ? Director->CouncilShot : NAME_None);
-		// UAetheriaSurfaceOffer is abstract: the screen is its Widget Blueprint child
+		// the styled screen is the Widget Blueprint child; the C++ class is the fallback
 		UClass* Class = SurfaceOfferClass.IsNull()
 			? LoadClass<UAetheriaSurfaceOffer>(nullptr, TEXT("/Game/Aetheria/UI/WBP_SurfaceOffer.WBP_SurfaceOffer_C"))
 			: SurfaceOfferClass.LoadSynchronous();
+		if (!Class)
+		{
+			Class = UAetheriaSurfaceOffer::StaticClass(); // builds its own layout
+		}
 		if (UAetheriaSurfaceOffer* Offer = Class ? CreateWidget<UAetheriaSurfaceOffer>(this, Class) : nullptr)
 		{
 			Offer->AddToViewport(); // builds the layout first, so Setup has a title to fill
@@ -320,8 +324,8 @@ void AAetheriaCommandController::OnSequenceDone()
 		}
 		else
 		{
-			UE_LOG(LogAetheria, Error, TEXT("No surface offer screen (WBP_SurfaceOffer missing); the landing is declined so the node can continue."));
-			ResolveSurfaceOffer(false);
+			UE_LOG(LogAetheria, Error, TEXT("Could not create the surface offer screen; continuing the node without deciding for the Captain."));
+			ContinueNode(); // the offer stays open for a later visit; nothing is declined on the player's behalf
 		}
 	}
 	else if (After == TEXT("CouncilIntro"))

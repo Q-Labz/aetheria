@@ -84,9 +84,18 @@ void UAetheriaSurfaceHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	if (CommLeft > 0.0f)
 	{
 		CommLeft -= InDeltaTime;
-		if (CommLeft <= 0.0f && CommText)
+		if (CommLeft <= 0.0f)
 		{
-			CommText->SetVisibility(ESlateVisibility::Collapsed);
+			if (CommQueue.Num() > 0)
+			{
+				const TPair<E_Speaker, FText> Next = CommQueue[0];
+				CommQueue.RemoveAt(0);
+				DisplayComm(Next.Key, Next.Value);
+			}
+			else if (CommText)
+			{
+				CommText->SetVisibility(ESlateVisibility::Collapsed);
+			}
 		}
 	}
 }
@@ -128,6 +137,20 @@ void UAetheriaSurfaceHUD::HideScanPrompt()
 }
 
 void UAetheriaSurfaceHUD::ShowComm(E_Speaker Speaker, const FText& Line)
+{
+	if (Line.IsEmpty())
+	{
+		return;
+	}
+	if (CommLeft > 0.0f)
+	{
+		CommQueue.Emplace(Speaker, Line); // let the current line finish: advice is never talked over
+		return;
+	}
+	DisplayComm(Speaker, Line);
+}
+
+void UAetheriaSurfaceHUD::DisplayComm(E_Speaker Speaker, const FText& Line)
 {
 	if (!CommText || Line.IsEmpty())
 	{

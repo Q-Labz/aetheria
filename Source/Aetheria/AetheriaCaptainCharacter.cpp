@@ -205,6 +205,16 @@ bool AAetheriaCaptainCharacter::TryScanOrInteract()
 	return false;
 }
 
+void AAetheriaCaptainCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	// a fall into the shaft (not a jump or a step down between pads) is fatal: restart at the checkpoint
+	if (Health && !Health->IsDown() && -GetCharacterMovement()->Velocity.Z > FatalFallSpeed)
+	{
+		Health->ApplyDamage(Health->GetHealth() + 1.0f);
+	}
+}
+
 void AAetheriaCaptainCharacter::HandleDowned()
 {
 	SetAiming(false);

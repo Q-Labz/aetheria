@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaMissionDirector.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "AetheriaArchiveSentry.h"
 #include "AetheriaCaptainCharacter.h"
 #include "AetheriaGameInstance.h"
@@ -83,6 +84,7 @@ void AAetheriaMissionDirector::OnCaptainDowned()
 		}
 	}
 	Captain->Health->Restore();
+	Captain->GetCharacterMovement()->StopMovementImmediately();
 
 	// live sentries go home at full health; the dead stay dead
 	TArray<AAetheriaArchiveSentry*> ToReset;
@@ -150,6 +152,8 @@ void AAetheriaMissionDirector::CompleteMission()
 	GI->ApplySurfaceResult(MissionID, Route, Log);
 	if (!CampaignOverride)
 	{
+		// saved now, so quitting during the debrief or the council keeps the mission's result
+		GI->SaveCampaign();
 		// back aboard: the command level plays the debrief and continues the node
 		UGameplayStatics::OpenLevelBySoftObjectPtr(this, TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Aetheria/Maps/L_Command.L_Command"))));
 	}

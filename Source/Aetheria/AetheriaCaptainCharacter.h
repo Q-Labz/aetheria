@@ -92,8 +92,13 @@ public:
 	UFUNCTION(BlueprintPure, Category="Captain")
 	AActor* FindInteractable() const;
 
+	/** Landing faster than this (uu/s, downward) is fatal: the Captain is downed and restarts at the checkpoint */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Captain")
+	float FatalFallSpeed = 1300.0f;
+
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void Landed(const FHitResult& Hit) override;
 
 private:
 

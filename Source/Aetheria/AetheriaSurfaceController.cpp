@@ -50,6 +50,7 @@ void AAetheriaSurfaceController::BeginPlay()
 		if (UInputMappingContext* Context = AetheriaSurfaceInput::Resolve(MappingContext, TEXT("IMC_Surface")))
 		{
 			Input->AddMappingContext(Context, 1);
+			AddedContext = Context;
 		}
 	}
 	SetInputMode(FInputModeGameOnly());
@@ -69,6 +70,19 @@ void AAetheriaSurfaceController::BeginPlay()
 			Director->OnComm.AddUniqueDynamic(HUD, &UAetheriaSurfaceHUD::ShowComm);
 		}
 	}
+}
+
+void AAetheriaSurfaceController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AddedContext)
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+		{
+			Input->RemoveMappingContext(AddedContext);
+		}
+		AddedContext = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AAetheriaSurfaceController::SetupInputComponent()
