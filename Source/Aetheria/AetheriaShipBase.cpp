@@ -19,6 +19,8 @@
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -319,12 +321,25 @@ float AAetheriaShipBase::TakeDamage(float DamageAmount, const FDamageEvent& Dama
 
 	OnDamaged(Amount);
 	OnShipDamaged.Broadcast(this);
+	SpawnShipFX(HitFX, DamageCauser ? GetActorLocation() + (DamageCauser->GetActorLocation() - GetActorLocation()).GetSafeNormal() * Collision->GetScaledSphereRadius() * 0.8f : GetActorLocation());
 
 	if (Hull <= 0.0f)
 	{
 		Die();
 	}
 	return Amount;
+}
+
+void AAetheriaShipBase::SpawnShipFX(UNiagaraSystem* System, const FVector& Location) const
+{
+	UWorld* World = GetWorld();
+	if (!System || !World)
+	{
+		return;
+	}
+	const float Scale = VFXScale * FMath::Max(0.1f, Collision ? Collision->GetScaledSphereRadius() / 100.0f : 1.0f);
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Location, GetActorRotation(), FVector(Scale),
+		true, true, ENCPoolMethod::AutoRelease);
 }
 
 void AAetheriaShipBase::RegenTick()
@@ -345,6 +360,7 @@ void AAetheriaShipBase::Die()
 	bIsDead = true;
 	Hull = 0.0f;
 	GetWorldTimerManager().ClearAllTimersForObject(this);
+	SpawnShipFX(DeathFX, GetActorLocation());
 	OnShipDestroyed.Broadcast(this);
 
 	if (EngineAudio)
