@@ -61,12 +61,18 @@ ACT_X_BATTLES = ("X_E0_VanceAtHush", "X_E1_Vigil", "X_E1_VigilParley", "X_E2_Gat
 # The endings: PlayActEnd plays X_Ending_<Ending>, then X_Epilogue
 ACT_X_ENDINGS = ("Envoy", "Chorus", "Accord", "Door", "Wall")
 
-DATA_COUNCILS = ACT_VII_COUNCILS + ACT_VIII_COUNCILS + ACT_IX_COUNCILS + ACT_X_COUNCILS
+# Crew bonds: private talks, held as councils (DT_Councils_Bonds.json; DT_CrewTalks says who and when)
+BOND_TALKS = tuple(f"{officer}{kind}" for officer in ("Tala", "Jax") for kind in ("Steady", "Trusting", "Private", "End")) + \
+    tuple(f"{officer}{kind}" for officer in ("Thorne", "Nix", "Lyra", "Cormaker") for kind in ("Steady", "Trusting"))
+BOND_COUNCILS = tuple(f"Talk_{talk}" for talk in BOND_TALKS)
+SIDE_QUESTS = ("AshfallConvoy", "GlassSeaYard")
+
+DATA_COUNCILS = ACT_VII_COUNCILS + ACT_VIII_COUNCILS + ACT_IX_COUNCILS + ACT_X_COUNCILS + BOND_COUNCILS
 
 # Extra source files merged into a table on load
 TABLE_EXTRA_SOURCES = {"DT_Sequences": ("DT_Sequences_ActVII", "DT_Sequences_ActVIII", "DT_Sequences_ActIX",
                                         "DT_Sequences_ActX"),
-                       "DT_Councils": ("DT_Councils_ActVIII", "DT_Councils_ActIX", "DT_Councils_ActX"),
+                       "DT_Councils": ("DT_Councils_ActVIII", "DT_Councils_ActIX", "DT_Councils_ActX", "DT_Councils_Bonds"),
                        "DT_Battles": ("DT_Battles_ActVIII", "DT_Battles_ActIX", "DT_Battles_ActX")}
 
 # Tables imported from CSV (BuildData/<path>) instead of JSON
@@ -99,7 +105,9 @@ TABLES = {
     "DT_NodeEvents_ActVIII": ("S_NodeEvent", ACT_VIII_NODES),
     "DT_NodeEvents_ActIX": ("S_NodeEvent", ACT_IX_NODES),
     "DT_NodeEvents_ActX": ("S_NodeEvent", ACT_X_NODES),
-    "DT_SurfaceMissions": ("S_SurfaceMission", ("VaultOfRecords",)),
+    "DT_SurfaceMissions": ("S_SurfaceMission", ("VaultOfRecords",) + SIDE_QUESTS),
+    "DT_CrewProfiles": ("S_CrewProfile", LOYALTY_OFFICERS),
+    "DT_CrewTalks": ("S_CrewTalk", BOND_TALKS),
     "DT_Battles": ("S_Battle", ("E1", "E2", "E3", "E4_Defend", "E4_DefendAllied", "E4_Assault", "E4_Vance", "Ambush")
                    + ACT_VIII_BATTLES + ACT_IX_BATTLES + ACT_X_BATTLES),
 }
@@ -107,7 +115,8 @@ TABLES = {
 # What each table holds, for validation
 TABLE_KIND = {table: ("sequence" if struct == "S_Sequence" else "option" if struct == "S_CouncilOption"
                       else "council" if struct == "S_CouncilDef" else "node" if struct == "S_NodeEvent"
-                      else "surface" if struct == "S_SurfaceMission" else "battle")
+                      else "surface" if struct == "S_SurfaceMission" else "profile" if struct == "S_CrewProfile"
+                      else "talk" if struct == "S_CrewTalk" else "battle")
               for table, (struct, _) in TABLES.items()}
 
 CUSTODIAN_THRESHOLD = 20
@@ -240,6 +249,53 @@ def validate(data):
                         problems.append(f"{where}: aftermath for unknown background '{bg}'.")
                     if sequence not in sequences:
                         problems.append(f"{where}: aftermath '{sequence}' is not in DT_Sequences.")
+    problems.extend(_validate_bonds(data, councils, set_flags))
+    return problems
+
+
+def _validate_bonds(data, councils, set_flags):
+    """Talks and romance: player-initiated, never the only option, always endable, ending costs nothing."""
+    problems = []
+    profiles = {r.get("Name"): r for r in data.get("DT_CrewProfiles", [])}
+    for name, row in profiles.items():
+        if row.get("Officer") != name:
+            problems.append(f"DT_CrewProfiles.{name}: Officer must match the row name.")
+        if not row.get("RomanceNote"):
+            problems.append(f"DT_CrewProfiles.{name}: needs a RomanceNote (why or why not).")
+    talks = data.get("DT_CrewTalks", [])
+    for talk in talks:
+        where = f"DT_CrewTalks.{talk.get('Name')}"
+        officer = talk.get("Officer")
+        if officer not in LOYALTY_OFFICERS:
+            problems.append(f"{where}: officer '{officer}' has no loyalty track.")
+        if talk.get("Council") not in councils:
+            problems.append(f"{where}: council '{talk.get('Council')}' is not in DT_Councils.")
+            continue
+        for flag in talk.get("RequiredFlags", []) + talk.get("ForbiddenFlags", []):
+            if not _is_set_somewhere(flag, set_flags):
+                problems.append(f"{where}: requires flag '{flag}', which nothing sets.")
+        options = data.get(f"DT_Council_{talk['Council']}", [])
+        for option in options:
+            for flag in option.get("SetFlags", []):
+                if flag.startswith("Romance_") and flag.endswith("_Active"):
+                    who = flag[len("Romance_"):-len("_Active")]
+                    if not profiles.get(who, {}).get("bRomanceable"):
+                        problems.append(f"{where}: opens a bond with {who}, who is not open to romance.")
+                    if len(options) < 2:
+                        problems.append(f"{where}: the bond-opening option is the only option; the Captain must be able to decline.")
+                if flag.startswith("Romance_") and flag.endswith("_Ended"):
+                    if any(v < 0 for v in option.get("LoyaltyDeltas", {}).values()):
+                        problems.append(f"{where}: ending a bond costs loyalty; it must cost nothing.")
+    for name, row in profiles.items():
+        if not row.get("bRomanceable"):
+            continue
+        active = f"Romance_{name}_Active"
+        endable = any(t.get("Officer") == name and t.get("bAlwaysAvailable") and active in t.get("RequiredFlags", [])
+                      and any(f"Romance_{name}_Ended" in o.get("SetFlags", []) and active in o.get("ClearFlags", [])
+                              for o in data.get(f"DT_Council_{t.get('Council')}", []))
+                      for t in talks)
+        if not endable:
+            problems.append(f"DT_CrewProfiles.{name}: open to romance but there is no way to end a bond (an always-available talk).")
     return problems
 
 

@@ -1,0 +1,78 @@
+[
+  {
+    "Name": "End",
+    "Label": "I think we should keep it to the work, Jax.",
+    "ApprovalHint": "Ends the bond. Nothing else changes.",
+    "RequiresBackground": false,
+    "RequiredBackground": "SynodEnvoy",
+    "LeaningDelta": 0,
+    "LoyaltyDeltas": {},
+    "InstabilityDelta": 0.0,
+    "ChronoDelta": 0.0,
+    "SetFlag": "None",
+    "Outcome": [
+      {
+        "Speaker": "JaxMercer",
+        "Text": "Understood. The work it is. No hard feelings, Captain. I mean that.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ],
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "MinStanding": -1000,
+    "MaxStanding": 1000,
+    "MinLoyaltyAny": {},
+    "RequiredStates": {},
+    "StandingDelta": 0,
+    "PursuitDelta": 0,
+    "ExposureDelta": 0,
+    "HullDelta": 0.0,
+    "SetFlags": [
+      "Romance_JaxMercer_Ended"
+    ],
+    "SetStates": {},
+    "ClearFlags": [
+      "Romance_JaxMercer_Active"
+    ],
+    "PhantomDelta": 0,
+    "NextCouncil": "None",
+    "StartBattle": "None"
+  },
+  {
+    "Name": "Check",
+    "Label": "Only to check on you.",
+    "ApprovalHint": "Jax takes it in stride.",
+    "RequiresBackground": false,
+    "RequiredBackground": "SynodEnvoy",
+    "LeaningDelta": 0,
+    "LoyaltyDeltas": {},
+    "InstabilityDelta": 0.0,
+    "ChronoDelta": 0.0,
+    "SetFlag": "None",
+    "Outcome": [
+      {
+        "Speaker": "JaxMercer",
+        "Text": "Running fine, Captain. Thanks for asking.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ],
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "MinStanding": -1000,
+    "MaxStanding": 1000,
+    "MinLoyaltyAny": {},
+    "RequiredStates": {},
+    "StandingDelta": 0,
+    "PursuitDelta": 0,
+    "ExposureDelta": 0,
+    "HullDelta": 0.0,
+    "SetFlags": [],
+    "SetStates": {},
+    "ClearFlags": [],
+    "PhantomDelta": 0,
+    "NextCouncil": "None",
+    "StartBattle": "None"
+  }
+]

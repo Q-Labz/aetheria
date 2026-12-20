@@ -1,0 +1,154 @@
+[
+  {
+    "Name": "TalaSteady",
+    "Officer": "TalaVane",
+    "Council": "Talk_TalaSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "TalaTrusting",
+    "Officer": "TalaVane",
+    "Council": "Talk_TalaTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "TalaPrivate",
+    "Officer": "TalaVane",
+    "Council": "Talk_TalaPrivate",
+    "MinLoyalty": -1000,
+    "RequiredFlags": [
+      "Romance_TalaVane_Active"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "TalaEnd",
+    "Officer": "TalaVane",
+    "Council": "Talk_TalaEnd",
+    "MinLoyalty": -1000,
+    "RequiredFlags": [
+      "Romance_TalaVane_Active"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": true
+  },
+  {
+    "Name": "JaxSteady",
+    "Officer": "JaxMercer",
+    "Council": "Talk_JaxSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "JaxTrusting",
+    "Officer": "JaxMercer",
+    "Council": "Talk_JaxTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "JaxPrivate",
+    "Officer": "JaxMercer",
+    "Council": "Talk_JaxPrivate",
+    "MinLoyalty": -1000,
+    "RequiredFlags": [
+      "Romance_JaxMercer_Active"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "JaxEnd",
+    "Officer": "JaxMercer",
+    "Council": "Talk_JaxEnd",
+    "MinLoyalty": -1000,
+    "RequiredFlags": [
+      "Romance_JaxMercer_Active"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": true
+  },
+  {
+    "Name": "ThorneSteady",
+    "Officer": "ArisThorne",
+    "Council": "Talk_ThorneSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "ThorneTrusting",
+    "Officer": "ArisThorne",
+    "Council": "Talk_ThorneTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "NixSteady",
+    "Officer": "NixNull",
+    "Council": "Talk_NixSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "NixTrusting",
+    "Officer": "NixNull",
+    "Council": "Talk_NixTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "LyraSteady",
+    "Officer": "Lyra",
+    "Council": "Talk_LyraSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "LyraTrusting",
+    "Officer": "Lyra",
+    "Council": "Talk_LyraTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "CormakerSteady",
+    "Officer": "Cormaker",
+    "Council": "Talk_CormakerSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "CormakerTrusting",
+    "Officer": "Cormaker",
+    "Council": "Talk_CormakerTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "Name": "TalaVane",
+    "Officer": "TalaVane",
+    "Role": "First Officer",
+    "Profile": "Coalition. Fought the Iron Tithe on the Coalition frontier and lost people to it. The voice of caution on the bridge.",
+    "bRomanceable": true,
+    "RomanceNote": "Open to a bond the Captain chooses. On the bridge she remains the Captain's conscience."
+  },
+  {
+    "Name": "JaxMercer",
+    "Officer": "JaxMercer",
+    "Role": "Chief Engineer",
+    "Profile": "Guild. A pragmatist who takes everything apart, the Star-Drive included, to learn what it is made of.",
+    "bRomanceable": true,
+    "RomanceNote": "Open to a bond the Captain chooses, never at the cost of the work."
+  },
+  {
+    "Name": "ArisThorne",
+    "Officer": "ArisThorne",
+    "Role": "Chief Medical Officer",
+    "Profile": "Leads the Silence cure. Every crew neural lattice passes through the medical bay.",
+    "bRomanceable": false,
+    "RomanceNote": "Keeps a physician's distance from the people in the bay's care."
+  },
+  {
+    "Name": "NixNull",
+    "Officer": "NixNull",
+    "Role": "Neural Ops",
+    "Profile": "Built the sandbox; holds Squadron III's sync channel. The hacker no system could see.",
+    "bRomanceable": false,
+    "RomanceNote": "Nix's attachments are to systems, and to Squadron III."
+  },
+  {
+    "Name": "Lyra",
+    "Officer": "Lyra",
+    "Role": "The Weaver",
+    "Profile": "Charts the lanes and weaves them. Rescued from an asteroid belt as a child; Severant heritage.",
+    "bRomanceable": false,
+    "RomanceNote": "Lyra's bond with this crew is kinship."
+  },
+  {
+    "Name": "Cormaker",
+    "Officer": "Cormaker",
+    "Role": "Corsair Armada",
+    "Profile": "Commands the twelve Corsair ships and four hundred and fifty outcasts. Wants a home for them.",
+    "bRomanceable": false,
+    "RomanceNote": "The Corsairs are Cormaker's family; there is no room aboard for another."
+  }
+]

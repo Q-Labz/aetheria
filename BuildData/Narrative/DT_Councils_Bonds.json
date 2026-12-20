@@ -1,0 +1,162 @@
+[
+  {
+    "Name": "Talk_TalaSteady",
+    "Title": "A WORD WITH THE FIRST OFFICER",
+    "SituationSpeaker": "TalaVane",
+    "Situation": "Permission to speak freely, Captain. The Iron Tithe took people from my old unit on the Coalition frontier. I want you to know that before we meet them again.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_TalaSteady.DT_Council_Talk_TalaSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_TalaTrusting",
+    "Title": "AFTER THE WATCH",
+    "SituationSpeaker": "TalaVane",
+    "Situation": "The bridge is quiet, Captain. I find I would rather stand this watch with you than alone. That is not a report. I wanted it said.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_TalaTrusting.DT_Council_Talk_TalaTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_TalaPrivate",
+    "Title": "THE QUIET WATCH",
+    "SituationSpeaker": "TalaVane",
+    "Situation": "No reports tonight, Captain. Only this: whatever we find at the end of this, I chose to be here.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_TalaPrivate.DT_Council_Talk_TalaPrivate",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_TalaEnd",
+    "Title": "A PRIVATE WORD",
+    "SituationSpeaker": "TalaVane",
+    "Situation": "You wanted a private word, Captain.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_TalaEnd.DT_Council_Talk_TalaEnd",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_JaxSteady",
+    "Title": "THE CHIEF ENGINEER",
+    "SituationSpeaker": "JaxMercer",
+    "Situation": "Captain, a minute? I took the Star-Drive housing apart last watch. There is work under the Guild repairs that is not Guild work. I do not know whose it is yet.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_JaxSteady.DT_Council_Talk_JaxSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_JaxTrusting",
+    "Title": "REASONS TO BE ON THE BRIDGE",
+    "SituationSpeaker": "JaxMercer",
+    "Situation": "Captain. I fix things for a living. I have been trying to work out why I keep finding reasons to fix things near the bridge. I think it is you.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_JaxTrusting.DT_Council_Talk_JaxTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_JaxPrivate",
+    "Title": "ENGINE ROOM, LATE WATCH",
+    "SituationSpeaker": "JaxMercer",
+    "Situation": "Everything aboard is humming the way it should, Captain. First time in a long while I have had a moment to notice anything else.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_JaxPrivate.DT_Council_Talk_JaxPrivate",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_JaxEnd",
+    "Title": "A WORD, CHIEF",
+    "SituationSpeaker": "JaxMercer",
+    "Situation": "You wanted to see me, Captain?",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_JaxEnd.DT_Council_Talk_JaxEnd",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_ThorneSteady",
+    "Title": "MEDICAL BAY",
+    "SituationSpeaker": "ArisThorne",
+    "Situation": "Captain, a moment. The neural lattices pass through every one of us. I can see how tired this crew is. Including you.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_ThorneSteady.DT_Council_Talk_ThorneSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_ThorneTrusting",
+    "Title": "FIRST, DO NO HARM",
+    "SituationSpeaker": "ArisThorne",
+    "Situation": "Captain, whatever this cure becomes, I want one thing settled between us now: nothing leaves my bay as a weapon without you and I having spoken first.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_ThorneTrusting.DT_Council_Talk_ThorneTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_NixSteady",
+    "Title": "NEURAL OPS",
+    "SituationSpeaker": "NixNull",
+    "Situation": "Captain. Squadron III still answers on its sync channel. Mostly. I check it every watch. I wanted you to know someone is.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_NixSteady.DT_Council_Talk_NixSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_NixTrusting",
+    "Title": "NULL",
+    "SituationSpeaker": "NixNull",
+    "Situation": "Captain, they called me Null because no system ever saw me. I am not sure I want to be invisible to this crew.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_NixTrusting.DT_Council_Talk_NixTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_LyraSteady",
+    "Title": "THE WEAVER",
+    "SituationSpeaker": "Lyra",
+    "Situation": "Captain, the lanes out here are older than our charts. I can feel where they were woven. Whatever you tell it, it will become.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_LyraSteady.DT_Council_Talk_LyraSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_LyraTrusting",
+    "Title": "KIN",
+    "SituationSpeaker": "Lyra",
+    "Situation": "Captain, you never asked me where I came from. I am grateful for that. I think of this crew as kin, and you most of all.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_LyraTrusting.DT_Council_Talk_LyraTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_CormakerSteady",
+    "Title": "THE CORSAIR COMMANDER",
+    "SituationSpeaker": "Cormaker",
+    "Situation": "Captain. Four hundred and fifty outcasts, and every one of them wants to know if this fleet will still need them when the war is done.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_CormakerSteady.DT_Council_Talk_CormakerSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_CormakerTrusting",
+    "Title": "FAIR SHARES",
+    "SituationSpeaker": "Cormaker",
+    "Situation": "You keep your word, Captain. Out where we come from, that is rare enough to be worth a ship.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_CormakerTrusting.DT_Council_Talk_CormakerTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  }
+]
