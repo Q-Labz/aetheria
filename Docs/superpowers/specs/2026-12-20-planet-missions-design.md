@@ -22,6 +22,16 @@ data, not new code.
 - The mission begins and ends in the existing campaign flow and changes campaign state the rest of the game can read.
 - AAA look: Lumen, the Cinder Archive's ash-and-glass palette, cinematic post-process, Fab assets for dressing.
 
+## Length and optional content [added 2026-12-20]
+
+The user asked for longer missions with side content. The Vault of Records mission gets **optional side areas**
+off the main descent: 2–3 sealed alcoves or ledges reached by short detours (a jump route, a lattice crawl, a
+locked door opened by a scanned code), each holding an extra record, a small encounter or a lore find. Optional
+objectives show in the log as "Optional". Target length with side areas: 20–30 minutes; the main path alone stays
+10–15. Side quests, random rescue missions, relationships and companions are designed separately
+(`2026-12-20-side-quests-companions-design.md`) and build on this kit; the kit must leave room for them
+(a mission can be data-driven: its beats, scan targets, encounters and outcomes described by the level + a row).
+
 ## Non-goals (this design)
 
 - Other worlds' missions (the kit must allow them; they are later work).
@@ -90,7 +100,7 @@ Beats (about 10–15 minutes):
 
 ### Enemies
 
-**Archive sentries** [NEW, my call; flag for canon review]: Severant automated defences that still guard the
+**Archive sentries** [NEW; approved by the user 2026-12-20]: Severant automated defences that still guard the
 Archive. Glass-and-ash constructs with a hostile red-violet core glow. They hold position or patrol, take cover,
 fire slow, visible bolts (dodgeable), have a short telegraph before firing. Few in number; each fight is short.
 (Canon has the Severants holding the Archive; automated guardians avoid putting Severant people in the Captain's
