@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.8",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "Aetheria: Beyond the Arch.",
 	"Modules": [
@@ -60,6 +60,13 @@
 		},
 		{
 			"Name": "MetaHumanGenerator",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		},
+		{
+			"Name": "RemoteControl",
 			"Enabled": true,
 			"TargetAllowList": [
 				"Editor"

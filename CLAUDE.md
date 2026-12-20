@@ -1,6 +1,6 @@
 # Aetheria: Beyond the Arch — build instructions for Claude Code
 
-Unreal Engine **5.8** project: Blueprints on top of one C++ game module (`Source/Aetheria`). Build it through
+Unreal Engine **5.9** project: Blueprints on top of one C++ game module (`Source/Aetheria`). Build it through
 the `unreal-mcp` server against the live editor; the server URL is in `.mcp.json` (http://127.0.0.1:8010/mcp),
 and the editor auto-starts it via `Config/DefaultEditorPerProjectUserSettings.ini`. `SLICE_SPEC.md` is the
 source of truth for every asset; this file is the order of work.
@@ -8,6 +8,9 @@ source of truth for every asset; this file is the order of work.
 ## Rules
 - Discover tools with `list_toolsets` / `describe_toolset`; dispatch with `call_tool`.
   At session start also run `AgentSkillToolset.ListSkills` and follow any relevant project skill.
+  In 5.9 toolset names carry their module path: the project's Python toolsets are
+  `aetheria_tools.<module>.<Class>` (e.g. `aetheria_tools.narrative_toolset.AetheriaNarrativeToolset`), and
+  engine ones look like `ToolsetRegistry.AgentSkillToolset`. Short names below refer to these.
 - Save all before and after each phase. Stop PIE before creating assets.
 - Read every tool result. Compile each Blueprint after editing it; a failed compile stops the phase.
 - C++ lives only in the `Aetheria` game module (`Source/Aetheria`): `AAetheriaCharacter`, `AAetheriaPlayerController`
