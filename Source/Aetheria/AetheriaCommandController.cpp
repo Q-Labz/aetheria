@@ -768,3 +768,9 @@ void AAetheriaCommandController::NewCommand()
 	}
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this, CommandLevel);
 }
+
+// ---- Ground missions (filled in by the planet-missions plan) ----
+
+void AAetheriaCommandController::ShowSurfaceOffer(FName Mission) {}
+void AAetheriaCommandController::ResolveSurfaceOffer(bool bGoDown) {}
+void AAetheriaCommandController::ReturnFromSurface() {}

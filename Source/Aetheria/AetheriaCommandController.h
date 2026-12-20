@@ -13,6 +13,7 @@ class UAetheriaGameInstance;
 class UAetheriaCaptainCreation;
 class UAetheriaDialogue;
 class UAetheriaStarMap;
+class UAetheriaSurfaceOffer;
 class UAetheriaCouncil;
 class UAetheriaSliceEnd;
 class AAetheriaBridgeDirector;
@@ -46,6 +47,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Screens")
 	TSoftClassPtr<UAetheriaSliceEnd> SliceEndClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="Screens")
+	TSoftClassPtr<UAetheriaSurfaceOffer> SurfaceOfferClass;
 
 	UPROPERTY(EditDefaultsOnly, Category="Data")
 	TSoftObjectPtr<UDataTable> SequencesTable;
@@ -145,6 +149,18 @@ public:
 
 	/** Called by a data council when the Captain decides */
 	void OnCouncilChosen(FName Council, const FS_CouncilOption& Opt);
+
+	/** Ground mission offer: autosave, landing sequence, then Go down / Pull back */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void ShowSurfaceOffer(FName Mission);
+
+	/** The Captain's answer to the offer */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void ResolveSurfaceOffer(bool bGoDown);
+
+	/** Back from a ground mission: debrief, then the node continues */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void ReturnFromSurface();
 
 	/** Focuses Widget for keyboard input, or the viewport when null */
 	void FocusWidget(UUserWidget* Widget);

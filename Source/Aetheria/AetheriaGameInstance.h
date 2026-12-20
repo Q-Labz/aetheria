@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "AetheriaTypes.h"
 #include "AetheriaSaveGame.h"
+#include "AetheriaSurfaceTypes.h"
 #include "AetheriaGameInstance.generated.h"
 
 class UDataTable;
@@ -121,6 +122,40 @@ public:
 	/** Council (DT_Councils row) whose option started PendingBattle; reopened if the battle is lost */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Act VII")
 	FName PendingBattleCouncil = NAME_None;
+
+	// ---- Ground missions ----
+
+	/** Ground mission (DT_SurfaceMissions row) being offered, played or debriefed */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Surface")
+	FName PendingSurfaceMission = NAME_None;
+
+	/** Records scanned on ground missions, in order, no duplicates */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Surface")
+	TArray<FName> SurfaceLog;
+
+	/** Route of the last finished ground mission (for its debrief) */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Surface")
+	E_SurfaceRoute LastSurfaceRoute = E_SurfaceRoute::None;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Data")
+	TSoftObjectPtr<UDataTable> SurfaceMissionsTable;
+
+	const FS_SurfaceMission* GetSurfaceMission(FName Mission) const;
+
+	/** Writes a finished mission: flags, log, route; NextScreen = PostSurface */
+	void ApplySurfaceResult(FName Mission, E_SurfaceRoute Route, const TArray<FName>& Log);
+
+	/** Adds a record to SurfaceLog unless it is already there */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void AddSurfaceLog(FName RecordID);
+
+	/** False once the mission was declined or finished */
+	UFUNCTION(BlueprintPure, Category="Surface")
+	bool ShouldOfferSurface(FName Mission) const;
+
+	/** Sets SurfaceDeclined_<Mission> */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void MarkSurfaceDeclined(FName Mission);
 
 	// ---- Data ----
 

@@ -318,6 +318,10 @@ struct FS_NodeEvent : public FTableRowBase
 	/** Councils (DT_Councils rows) held here in order; each is held once, when its requirements are met */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Node Event")
 	TArray<FName> Councils;
+
+	/** Ground mission (DT_SurfaceMissions row) offered after the arrival, before the councils */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Node Event")
+	FName SurfaceMission = NAME_None;
 };
 
 /** One kind of enemy (or allied) ship in a battle */

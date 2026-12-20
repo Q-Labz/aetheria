@@ -755,3 +755,11 @@ void UAetheriaGameInstance::ResetCampaign()
 	PendingBattleCouncil = NAME_None;
 	NextScreen = TEXT("NewGame");
 }
+
+// ---- Ground missions (filled in by the planet-missions plan) ----
+
+const FS_SurfaceMission* UAetheriaGameInstance::GetSurfaceMission(FName Mission) const { return nullptr; }
+void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Route, const TArray<FName>& Log) {}
+void UAetheriaGameInstance::AddSurfaceLog(FName RecordID) {}
+bool UAetheriaGameInstance::ShouldOfferSurface(FName Mission) const { return false; }
+void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission) {}

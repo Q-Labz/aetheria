@@ -173,7 +173,7 @@ void AAetheriaStarChartHolo::BuildFrom(const UAetheriaGameInstance* Campaign)
 		Label->SetHorizontalAlignment(EHTA_Center);
 		Label->SetVerticalAlignment(EVRTA_TextBottom);
 		Label->SetWorldSize(LabelSize);
-		Label->SetTextRenderColor(Cyan.ToFColor(true));
+		Label->SetTextRenderColor(AetheriaHolo::Cyan.ToFColor(true));
 		Label->SetRelativeLocation(Home + FVector(0.0f, 0.0f, 6.0f));
 		Label->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Label->CastShadow = false;
