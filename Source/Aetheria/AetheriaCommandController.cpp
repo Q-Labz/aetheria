@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCommandController.h"
+#include "AetheriaStarChartHolo.h"
 #include "AetheriaBridgeDirector.h"
 #include "AetheriaCommandWidgets.h"
 #include "AetheriaGameInstance.h"
@@ -160,6 +161,20 @@ void AAetheriaCommandController::ShowStarMap()
 			Map->AddToViewport();
 			FocusWidget(Map);
 		}
+	}
+
+	// the hologram over the holotable: build the act's chart, look through its camera, let the mouse reach it
+	if (AAetheriaStarChartHolo* Holo = AAetheriaStarChartHolo::Find(this))
+	{
+		Holo->Rebuild();
+		Holo->SetInteractive(true);
+		SetViewTargetWithBlend(Holo, 0.8f, VTBlend_Cubic);
+		bEnableClickEvents = true;
+		bEnableMouseOverEvents = true;
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
 	}
 
 	AutosaveIfIdle();
@@ -669,6 +684,11 @@ void AAetheriaCommandController::OnLineShown(E_Speaker Speaker)
 
 void AAetheriaCommandController::ShowShot(FName Shot)
 {
+	// any other screen takes the view back from the hologram and stops it taking clicks
+	if (AAetheriaStarChartHolo* Holo = AAetheriaStarChartHolo::Find(this))
+	{
+		Holo->SetInteractive(false);
+	}
 	if (Director && !Shot.IsNone())
 	{
 		Director->ShowShot(Shot);

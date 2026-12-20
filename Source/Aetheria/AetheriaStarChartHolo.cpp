@@ -418,6 +418,8 @@ void AAetheriaStarChartHolo::PlaceCamera(float DeltaSeconds)
 	{
 		return;
 	}
+	// fill the screen at any aspect; no letterbox bars
+	ChartCamera->bConstrainAspectRatio = false;
 	// ease toward the selection (or the leap's destination), back out when nothing is chosen
 	const FName Focus = IsLeaping() ? LeapTarget : Selected;
 	const float Target = Focus.IsNone() ? 0.0f : (IsLeaping() ? 0.6f : 0.4f);
@@ -425,8 +427,10 @@ void AAetheriaStarChartHolo::PlaceCamera(float DeltaSeconds)
 
 	const FVector Centre = Root->GetComponentTransform().TransformPosition(FVector(0.0f, 0.0f, ChartHeight));
 	const FVector FocusPoint = Focus.IsNone() ? Centre : GetNodeLocation(Focus);
-	const FVector LookAt = FMath::Lerp(Centre, FocusPoint, CameraAlpha);
-	const FVector Back = Root->GetComponentTransform().TransformVector(FVector(-260.0f, 0.0f, 120.0f));
+	// the right-hand panel covers the right of the screen: aim right of the chart so it sits in the open part
+	const FVector PanelOffset = Root->GetComponentTransform().TransformVector(FVector(0.0f, 95.0f, 0.0f));
+	const FVector LookAt = FMath::Lerp(Centre, FocusPoint, CameraAlpha) + PanelOffset;
+	const FVector Back = Root->GetComponentTransform().TransformVector(FVector(-430.0f, 0.0f, 170.0f));
 	const FVector Eye = LookAt + Back * (1.0f - 0.35f * CameraAlpha);
 	ChartCamera->SetWorldLocationAndRotation(Eye, (LookAt - Eye).Rotation());
 }

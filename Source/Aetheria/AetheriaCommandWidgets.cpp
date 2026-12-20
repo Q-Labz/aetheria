@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCommandWidgets.h"
+#include "AetheriaStarChartHolo.h"
 #include "AetheriaCommandController.h"
 #include "AetheriaGameInstance.h"
 #include "AetheriaUI.h"
@@ -548,6 +549,16 @@ void UAetheriaStarMap::NativeConstruct()
 		return;
 	}
 
+	// the hologram over the holotable is the chart when the level has one; the flat chart stays as the fallback
+	Holo = AAetheriaStarChartHolo::Find(this);
+	if (Holo.IsValid())
+	{
+		SetShown(MapCanvas ? MapCanvas->GetParent() : nullptr, false);
+		Holo->OnStarClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleHoloStarClicked);
+		Holo->OnStarHovered.AddUniqueDynamic(this, &UAetheriaStarMap::HandleHoloStarHovered);
+	}
+	OpenTime = 0.0f;
+
 	// one button per star, placed at its chart position
 	NodeButtons.Reset();
 	NodePositions.Reset();
@@ -589,6 +600,11 @@ void UAetheriaStarMap::NativeConstruct()
 
 void UAetheriaStarMap::NativeDestruct()
 {
+	if (Holo.IsValid())
+	{
+		Holo->OnStarClicked.RemoveDynamic(this, &UAetheriaStarMap::HandleHoloStarClicked);
+		Holo->OnStarHovered.RemoveDynamic(this, &UAetheriaStarMap::HandleHoloStarHovered);
+	}
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
 		GI->OnCampaignStateChanged.RemoveDynamic(this, &UAetheriaStarMap::HandleStateChanged);
@@ -697,6 +713,14 @@ void UAetheriaStarMap::Refresh()
 		SetShown(RuptureWarning, false);
 	}
 
+	// the hologram mirrors the choice: selection ring, filled to the projected instability, red on overflow
+	if (Holo.IsValid())
+	{
+		Holo->SetCurrent(GI->CurrentNode);
+		Holo->SetSelected(bHasDestination ? SelectedNode : NAME_None);
+		Holo->SetProjected(bFound ? Projected / 100.0f : 0.0f, bFound && bWillOverflow);
+	}
+
 	// crew advise; the Captain decides
 	FString Bark;
 	if (!bHasDestination || !bFound)
@@ -803,7 +827,7 @@ int32 UAetheriaStarMap::NativePaint(const FPaintArgs& Args, const FGeometry& All
 
 	const UAetheriaGameInstance* GI = GetAetheriaGameInstance();
 	const UDataTable* Routes = GI ? GI->GetLeapRoutes() : nullptr;
-	if (!Routes || !MapCanvas)
+	if (!Routes || !MapCanvas || Holo.IsValid())
 	{
 		return MaxLayer;
 	}
@@ -1313,6 +1337,7 @@ void UAetheriaStarMap::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 void UAetheriaStarMap::HandleHoloStarClicked(FName NodeID)
 {
+	SelectNode(NodeID);
 }
 
 void UAetheriaStarMap::HandleHoloStarHovered(FName NodeID)
