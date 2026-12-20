@@ -350,5 +350,62 @@
         "RequiredFlag": "None"
       }
     ]
+  },
+  {
+    "Name": "VaultOfRecords_Landing",
+    "Lines": [
+      {
+        "Speaker": "VexAI",
+        "Text": "Captain, the core record can be read from orbit. The lattice cannot. The shaft walls hold older records, sealed in glass, and no relay reaches them.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Lyra",
+        "Text": "Archive sentries still hold the shaft. Severant defences, automated, and awake. A landing party would meet them.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The core also reads cleaner on site. I advise a descent; the risk is real. The decision is yours, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "VaultOfRecords_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "Landing party recovered. The gallery is open behind us, and every sentry in it saw us come.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The record is aboard, Captain, with the lattice entries you scanned. The Archive will remember how we entered.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "VaultOfRecords_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "Landing party recovered. We came and went through the maintenance lattice; the sentries never fully woke.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The record is aboard, Captain, with the lattice entries you scanned. The Archive did not see us take it.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
   }
 ]

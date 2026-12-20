@@ -2,6 +2,7 @@
 
 #include "AetheriaCommandController.h"
 #include "AetheriaStarChartHolo.h"
+#include "AetheriaSurfaceOffer.h"
 #include "AetheriaBridgeDirector.h"
 #include "AetheriaCommandWidgets.h"
 #include "AetheriaGameInstance.h"
@@ -93,6 +94,15 @@ void AAetheriaCommandController::BeginPlay()
 		// back from a lost council battle: the council is open again at this node
 		GI->NextScreen = StarMap;
 		ContinueNode();
+	}
+	else if (GI->NextScreen == TEXT("SurfaceOffer") && !GI->PendingSurfaceMission.IsNone())
+	{
+		// resumed mid-offer or mid-mission: ask again
+		ShowSurfaceOffer(GI->PendingSurfaceMission);
+	}
+	else if (GI->NextScreen == TEXT("PostSurface"))
+	{
+		ReturnFromSurface();
 	}
 	else
 	{
@@ -293,6 +303,23 @@ void AAetheriaCommandController::OnSequenceDone()
 	{
 		ContinueNode();
 	}
+	else if (After == TEXT("SurfaceOffer"))
+	{
+		// the landing pitch is done: the Captain decides
+		UWidgetLayoutLibrary::RemoveAllWidgets(this);
+		ShowShot(Director ? Director->CouncilShot : NAME_None);
+		UClass* Class = SurfaceOfferClass.IsNull() ? UAetheriaSurfaceOffer::StaticClass() : SurfaceOfferClass.LoadSynchronous();
+		if (UAetheriaSurfaceOffer* Offer = Class ? CreateWidget<UAetheriaSurfaceOffer>(this, Class) : nullptr)
+		{
+			Offer->Setup(GI ? GI->PendingSurfaceMission : NAME_None);
+			Offer->AddToViewport();
+			FocusWidget(Offer);
+		}
+		else
+		{
+			ResolveSurfaceOffer(false);
+		}
+	}
 	else if (After == TEXT("CouncilIntro"))
 	{
 		const FName Council = PendingNextCouncil;
@@ -458,6 +485,12 @@ void AAetheriaCommandController::ContinueNode()
 	const UDataTable* Events = GI->GetNodeEvents();
 	if (const FS_NodeEvent* Event = Events ? Events->FindRow<FS_NodeEvent>(GI->CurrentNode, TEXT("ContinueNode"), false) : nullptr)
 	{
+		// a ground mission is offered once, after the arrival and before the node's councils
+		if (!Event->SurfaceMission.IsNone() && GI->ShouldOfferSurface(Event->SurfaceMission))
+		{
+			ShowSurfaceOffer(Event->SurfaceMission);
+			return;
+		}
 		for (const FName& Council : Event->Councils)
 		{
 			if (CanHoldCouncil(Council))
@@ -771,6 +804,71 @@ void AAetheriaCommandController::NewCommand()
 
 // ---- Ground missions (filled in by the planet-missions plan) ----
 
-void AAetheriaCommandController::ShowSurfaceOffer(FName Mission) {}
-void AAetheriaCommandController::ResolveSurfaceOffer(bool bGoDown) {}
-void AAetheriaCommandController::ReturnFromSurface() {}
+void AAetheriaCommandController::ShowSurfaceOffer(FName Mission)
+{
+	if (!GI || Mission.IsNone())
+	{
+		return;
+	}
+	UWidgetLayoutLibrary::RemoveAllWidgets(this);
+	GI->PendingSurfaceMission = Mission;
+	GI->NextScreen = TEXT("SurfaceOffer");
+	GI->SaveCampaign(); // quitting from here (or from the surface) resumes at this question
+
+	const FS_SurfaceMission* Row = GI->GetSurfaceMission(Mission);
+	if (Row && !Row->LandingSequence.IsNone())
+	{
+		PlaySequence(Row->LandingSequence, TEXT("SurfaceOffer"));
+	}
+	else
+	{
+		AfterDialogue = TEXT("SurfaceOffer");
+		OnSequenceDone();
+	}
+}
+
+void AAetheriaCommandController::ResolveSurfaceOffer(bool bGoDown)
+{
+	if (!GI)
+	{
+		return;
+	}
+	const FName Mission = GI->PendingSurfaceMission;
+	const FS_SurfaceMission* Row = GI->GetSurfaceMission(Mission);
+	UWidgetLayoutLibrary::RemoveAllWidgets(this);
+
+	if (bGoDown && Row && !Row->Level.IsNull())
+	{
+		UGameplayStatics::OpenLevelBySoftObjectPtr(this, Row->Level);
+		return;
+	}
+	if (bGoDown)
+	{
+		UE_LOG(LogAetheria, Error, TEXT("Surface mission %s has no level; holding the node's councils instead."), *Mission.ToString());
+	}
+	// Pull back: the node continues exactly as before, and the offer is not made again
+	GI->MarkSurfaceDeclined(Mission);
+	GI->PendingSurfaceMission = NAME_None;
+	GI->NextScreen = AetheriaFlow::StarMap;
+	ContinueNode();
+}
+
+void AAetheriaCommandController::ReturnFromSurface()
+{
+	if (!GI)
+	{
+		return;
+	}
+	const FS_SurfaceMission* Row = GI->GetSurfaceMission(GI->PendingSurfaceMission);
+	const FName Debrief = !Row ? NAME_None : (GI->LastSurfaceRoute == E_SurfaceRoute::Quiet ? Row->DebriefQuiet : Row->DebriefFought);
+	GI->PendingSurfaceMission = NAME_None;
+	GI->NextScreen = AetheriaFlow::StarMap;
+	if (!Debrief.IsNone())
+	{
+		PlaySequence(Debrief, TEXT("AfterArrival")); // then the node's councils, as before
+	}
+	else
+	{
+		ContinueNode();
+	}
+}

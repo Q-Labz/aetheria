@@ -105,6 +105,17 @@ class NarrativeCoreTest(unittest.TestCase):
         data["DT_Sequences"][0]["Lines"][0]["BackgroundOverride"] = {"Pirate": "Arr."}
         self.assertIn("unknown background 'Pirate'", "\n".join(core.validate(data)))
 
+    def test_validate_reports_unknown_surface_mission(self):
+        node = next(r for r in self.data["DT_NodeEvents_ActVII"] if r["Name"] == "VaultOfRecords")
+        node["SurfaceMission"] = "NoSuchMission"
+        self.assertIn("DT_NodeEvents_ActVII.VaultOfRecords: surface mission 'NoSuchMission' is not in DT_SurfaceMissions.",
+                      core.validate(self.data))
+
+    def test_validate_reports_surface_mission_with_unknown_debrief(self):
+        self.data["DT_SurfaceMissions"][0]["DebriefQuiet"] = "NoSuchSequence"
+        self.assertIn("DT_SurfaceMissions.VaultOfRecords: DebriefQuiet 'NoSuchSequence' is not in DT_Sequences.",
+                      core.validate(self.data))
+
     def test_validate_reports_unknown_aftermath_sequence(self):
         data = copy.deepcopy(self.data)
         battle = next(r for r in data["DT_Battles"] if r["Name"] == "E3_Siege")

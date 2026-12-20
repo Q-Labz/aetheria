@@ -1,0 +1,13 @@
+[
+  {
+    "Name": "VaultOfRecords",
+    "Title": "The Vault of Records: landing party",
+    "Level": "/Game/Aetheria/Maps/L_Surface_VaultOfRecords.L_Surface_VaultOfRecords",
+    "LandingSequence": "VaultOfRecords_Landing",
+    "DebriefFought": "VaultOfRecords_Debrief_Fought",
+    "DebriefQuiet": "VaultOfRecords_Debrief_Quiet",
+    "DescendedFlag": "VaultDescended",
+    "FoughtFlag": "VaultRouteFought",
+    "QuietFlag": "VaultRouteQuiet"
+  }
+]

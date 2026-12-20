@@ -99,13 +99,15 @@ TABLES = {
     "DT_NodeEvents_ActVIII": ("S_NodeEvent", ACT_VIII_NODES),
     "DT_NodeEvents_ActIX": ("S_NodeEvent", ACT_IX_NODES),
     "DT_NodeEvents_ActX": ("S_NodeEvent", ACT_X_NODES),
+    "DT_SurfaceMissions": ("S_SurfaceMission", ("VaultOfRecords",)),
     "DT_Battles": ("S_Battle", ("E1", "E2", "E3", "E4_Defend", "E4_DefendAllied", "E4_Assault", "E4_Vance", "Ambush")
                    + ACT_VIII_BATTLES + ACT_IX_BATTLES + ACT_X_BATTLES),
 }
 
 # What each table holds, for validation
 TABLE_KIND = {table: ("sequence" if struct == "S_Sequence" else "option" if struct == "S_CouncilOption"
-                      else "council" if struct == "S_CouncilDef" else "node" if struct == "S_NodeEvent" else "battle")
+                      else "council" if struct == "S_CouncilDef" else "node" if struct == "S_NodeEvent"
+                      else "surface" if struct == "S_SurfaceMission" else "battle")
               for table, (struct, _) in TABLES.items()}
 
 CUSTODIAN_THRESHOLD = 20
@@ -154,10 +156,13 @@ def validate(data):
                 set_flags.update(r.get("ArrivalFlags", []))
             elif kind == "battle":
                 set_flags.update(r.get("WinFlags", []))
+            elif kind == "surface":
+                set_flags.update(r.get(k) for k in ("DescendedFlag", "FoughtFlag", "QuietFlag") if r.get(k))
     set_flags.discard("None")
     councils = {r.get("Name") for r in data.get("DT_Councils", [])}
     battles = {r.get("Name") for r in data.get("DT_Battles", [])}
     sequences = {r.get("Name") for r in data.get("DT_Sequences", [])}
+    surface_missions = {r.get("Name") for r in data.get("DT_SurfaceMissions", [])}
 
     for table, (_, required) in TABLES.items():
         rows = data.get(table, [])
@@ -212,6 +217,14 @@ def validate(data):
                         problems.append(f"{where}: council '{council}' is not in DT_Councils.")
                 if row.get("ArrivalSequence", "None") not in ("None", *sequences):
                     problems.append(f"{where}: arrival sequence '{row.get('ArrivalSequence')}' is not in DT_Sequences.")
+                if row.get("SurfaceMission", "None") not in ("None", *surface_missions):
+                    problems.append(f"{where}: surface mission '{row.get('SurfaceMission')}' is not in DT_SurfaceMissions.")
+            elif kind == "surface":
+                for key in ("LandingSequence", "DebriefFought", "DebriefQuiet"):
+                    if row.get(key, "None") not in ("None", *sequences):
+                        problems.append(f"{where}: {key} '{row.get(key)}' is not in DT_Sequences.")
+                if not str(row.get("Level", "")).startswith("/Game/"):
+                    problems.append(f"{where}: Level must be a /Game/ map path.")
             elif kind == "battle":
                 if not row.get("Groups"):
                     problems.append(f"{where}: has no ship groups.")
