@@ -1303,3 +1303,18 @@ void UAetheriaSliceEnd::HandleQuit()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
+
+// ---- Hologram chart hooks (filled in by the hologram star map tasks) ----
+
+void UAetheriaStarMap::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+}
+
+void UAetheriaStarMap::HandleHoloStarClicked(FName NodeID)
+{
+}
+
+void UAetheriaStarMap::HandleHoloStarHovered(FName NodeID)
+{
+}
