@@ -74,6 +74,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sentry")
 	void FireAt(const FVector& Target);
 
+	/** A dormant sentry is hidden, ignores the Captain and takes no part until Wake (the extraction ambush) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sentry")
+	bool bDormant = false;
+
+	UFUNCTION(BlueprintCallable, Category="Sentry")
+	void Wake();
+
+	/** Set the first time this sentry sees the Captain: a patrol the Captain slipped past never sets it */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Sentry")
+	bool bHasSeenCaptain = false;
+
 	/** Live sentries return to their spawn with full health; dead ones stay dead */
 	UFUNCTION(BlueprintCallable, Category="Sentry")
 	void ResetToSpawn();

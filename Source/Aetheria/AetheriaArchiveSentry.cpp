@@ -35,7 +35,29 @@ void AAetheriaArchiveSentry::BeginPlay()
 	if (USkeletalMeshComponent* Body = GetMesh(); Body && Body->GetNumMaterials() > 0)
 	{
 		CoreMID = Body->CreateAndSetMaterialInstanceDynamic(0);
+		// one material instance for every slot, so the whole body flares on the telegraph
+		for (int32 Slot = 1; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			Body->SetMaterial(Slot, CoreMID);
+		}
 	}
+	if (bDormant)
+	{
+		SetActorHiddenInGame(true);
+		SetActorEnableCollision(false);
+	}
+}
+
+void AAetheriaArchiveSentry::Wake()
+{
+	if (!bDormant || IsDead())
+	{
+		return;
+	}
+	bDormant = false;
+	SetActorHiddenInGame(false);
+	SetActorEnableCollision(true);
+	SinceFire = 0.0f; // a moment before the first shot
 }
 
 void AAetheriaArchiveSentry::Tick(float DeltaSeconds)
@@ -87,7 +109,7 @@ bool AAetheriaArchiveSentry::IsTelegraphing() const
 
 bool AAetheriaArchiveSentry::CanTelegraph() const
 {
-	return !IsDead() && !IsTelegraphing() && SinceFire >= FireInterval - KINDA_SMALL_NUMBER;
+	return !IsDead() && !bDormant && !IsTelegraphing() && SinceFire >= FireInterval - KINDA_SMALL_NUMBER;
 }
 
 void AAetheriaArchiveSentry::SetAimTarget(const FVector& Target)

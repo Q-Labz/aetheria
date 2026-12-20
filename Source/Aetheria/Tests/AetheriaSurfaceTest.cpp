@@ -9,6 +9,7 @@
 #include "AetheriaGameInstance.h"
 #include "AetheriaHealthComponent.h"
 #include "AetheriaMissionDirector.h"
+#include "AetheriaMissionTrigger.h"
 #include "AetheriaSaveGame.h"
 #include "AetheriaScanTargetComponent.h"
 #include "AetheriaSurfaceBolt.h"
@@ -415,6 +416,125 @@ bool FAetheriaSurfaceSaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The log survives, no duplicates"), Loaded->SurfaceLog, TArray<FName>{ TEXT("R1"), TEXT("R2") });
 	TestTrue(TEXT("Flags survive"), Loaded->StoryFlags.Contains(TEXT("VaultDescended")) && Loaded->StoryFlags.Contains(TEXT("VaultRouteFought")));
 	TestTrue(TEXT("The route survives"), Loaded->LastSurfaceRoute == E_SurfaceRoute::Fought);
+	return true;
+}
+
+
+// ---- Task 7: level pieces ----
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceTriggerLockTest, "Aetheria.Surface.Level.RouteLockSealsDoor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceTriggerLockTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+	AAetheriaMissionDoor* FoughtDoor = SpawnStarted<AAetheriaMissionDoor>(World, FVector(500.0f, 0.0f, 0.0f));
+	AAetheriaMissionDoor* QuietDoor = SpawnStarted<AAetheriaMissionDoor>(World, FVector(-500.0f, 0.0f, 0.0f));
+	AAetheriaMissionTrigger* Fought = SpawnStarted<AAetheriaMissionTrigger>(World, FVector(400.0f, 0.0f, 0.0f));
+	AAetheriaMissionTrigger* Quiet = SpawnStarted<AAetheriaMissionTrigger>(World, FVector(-400.0f, 0.0f, 0.0f));
+	Fought->Action = E_MissionTriggerAction::LockFought;
+	Fought->SealDoor = FoughtDoor;
+	Quiet->Action = E_MissionTriggerAction::LockQuiet;
+	Quiet->SealDoor = QuietDoor;
+
+	TestTrue(TEXT("Doors start open"), FoughtDoor->IsOpen() && QuietDoor->IsOpen());
+	Fought->Fire();
+	TestEqual(TEXT("Route locked to Fought"), Director->GetRoute(), E_SurfaceRoute::Fought);
+	TestFalse(TEXT("The fought door seals behind the Captain"), FoughtDoor->IsOpen());
+	TestTrue(TEXT("Sealed door blocks"), FoughtDoor->GetActorEnableCollision());
+	TestEqual(TEXT("Checkpoint at the lock"), Director->GetCheckpoint(), static_cast<AActor*>(Fought));
+
+	Quiet->Fire();
+	TestEqual(TEXT("A later lock does not change the route"), Director->GetRoute(), E_SurfaceRoute::Fought);
+	TestTrue(TEXT("The other door stays open"), QuietDoor->IsOpen());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceCodedDoorTest, "Aetheria.Surface.Level.CodedDoorOpensOnScan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceCodedDoorTest::RunTest(const FString& Parameters)
+{
+	FTestWorld TestWorld;
+	UWorld* World = TestWorld.World;
+	AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+	AAetheriaMissionDoor* Door = World->SpawnActor<AAetheriaMissionDoor>(FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	Door->bStartsOpen = false;
+	Door->OpenOnRecord = TEXT("Code");
+	Door->DispatchBeginPlay();
+
+	TestFalse(TEXT("Starts shut"), Door->IsOpen());
+	Director->RecordScan(SpawnScanTarget(World, TEXT("Other"), FVector(50.0f, 0.0f, 0.0f)));
+	TickActor(Door, 0.5f);
+	TestFalse(TEXT("Another record does not open it"), Door->IsOpen());
+	Director->RecordScan(SpawnScanTarget(World, TEXT("Code"), FVector(60.0f, 0.0f, 0.0f)));
+	TickActor(Door, 0.5f);
+	TestTrue(TEXT("Its record opens it"), Door->IsOpen());
+	TestFalse(TEXT("Open door does not block"), Door->GetActorEnableCollision());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSurfaceCoreTest, "Aetheria.Surface.Level.CoreAndShuttle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAetheriaSurfaceCoreTest::RunTest(const FString& Parameters)
+{
+	// quiet route, patrol slipped past: the ambush stays asleep
+	{
+		FTestWorld TestWorld;
+		UWorld* World = TestWorld.World;
+		AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+		UAetheriaGameInstance* Campaign = NewObject<UAetheriaGameInstance>();
+		Director->CampaignOverride = Campaign;
+		Director->LockRoute(E_SurfaceRoute::Quiet);
+		AAetheriaArchiveSentry* Patrol = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(2000.0f, 0.0f, 200.0f));
+		AAetheriaArchiveSentry* Ambush = World->SpawnActor<AAetheriaArchiveSentry>(FVector(3000.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+		Ambush->bDormant = true;
+		Ambush->DispatchBeginPlay();
+		AAetheriaMissionInteractable* Shuttle = SpawnStarted<AAetheriaMissionInteractable>(World, FVector(-200.0f, 0.0f, 0.0f));
+		Shuttle->Interaction = E_MissionInteraction::Extract;
+		AAetheriaMissionInteractable* Core = SpawnStarted<AAetheriaMissionInteractable>(World, FVector(200.0f, 0.0f, 0.0f));
+		Core->AmbushSentries = { Ambush };
+		Core->QuietPatrols = { Patrol };
+
+		TestTrue(TEXT("Dormant sentry is hidden"), Ambush->IsHidden());
+		TestFalse(TEXT("Dormant sentry cannot fire"), Ambush->CanTelegraph());
+
+		Shuttle->Tags.Remove(TEXT("Interactable")); // as the Captain's interact does
+		Shuttle->OnInteract();
+		TestFalse(TEXT("The shuttle will not leave before the core"), Shuttle->IsUsed());
+		TestTrue(TEXT("...and stays usable"), Shuttle->ActorHasTag(TEXT("Interactable")));
+		TestEqual(TEXT("Mission not complete"), Campaign->NextScreen, FName(TEXT("NewGame")));
+
+		Core->OnInteract();
+		TestEqual(TEXT("Core moves the mission to extraction"), Director->GetBeat(), E_MissionBeat::Extraction);
+		TestTrue(TEXT("Quiet route, unseen: ambush stays dormant"), Ambush->bDormant);
+
+		Shuttle->OnInteract();
+		TestTrue(TEXT("Shuttle leaves after the core"), Shuttle->IsUsed());
+		TestEqual(TEXT("Mission complete"), Campaign->NextScreen, FName(TEXT("PostSurface")));
+	}
+	// quiet route, the patrol saw the Captain: the ambush wakes
+	{
+		FTestWorld TestWorld;
+		UWorld* World = TestWorld.World;
+		AAetheriaMissionDirector* Director = SpawnStarted<AAetheriaMissionDirector>(World, FVector::ZeroVector);
+		Director->CampaignOverride = NewObject<UAetheriaGameInstance>();
+		Director->LockRoute(E_SurfaceRoute::Quiet);
+		AAetheriaArchiveSentry* Patrol = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(2000.0f, 0.0f, 200.0f));
+		Patrol->bHasSeenCaptain = true;
+		AAetheriaArchiveSentry* Ambush = World->SpawnActor<AAetheriaArchiveSentry>(FVector(3000.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+		Ambush->bDormant = true;
+		Ambush->DispatchBeginPlay();
+		AAetheriaMissionInteractable* Core = SpawnStarted<AAetheriaMissionInteractable>(World, FVector(200.0f, 0.0f, 0.0f));
+		Core->AmbushSentries = { Ambush };
+		Core->QuietPatrols = { Patrol };
+		Core->OnInteract();
+		TestFalse(TEXT("Seen on the quiet route: ambush wakes"), Ambush->bDormant);
+		TestFalse(TEXT("Woken sentry is visible"), Ambush->IsHidden());
+	}
 	return true;
 }
 

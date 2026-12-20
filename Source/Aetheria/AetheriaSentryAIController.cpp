@@ -15,7 +15,7 @@ bool AAetheriaSentryAIController::CanSeeCaptain() const
 {
 	const AAetheriaArchiveSentry* Sentry = Cast<AAetheriaArchiveSentry>(GetPawn());
 	const APawn* Captain = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (!Sentry || !Captain || Sentry->IsDead() || !GetWorld())
+	if (!Sentry || !Captain || Sentry->IsDead() || Sentry->bDormant || !GetWorld())
 	{
 		return false;
 	}
@@ -34,7 +34,7 @@ void AAetheriaSentryAIController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	AAetheriaArchiveSentry* Sentry = Cast<AAetheriaArchiveSentry>(GetPawn());
-	if (!Sentry || Sentry->IsDead())
+	if (!Sentry || Sentry->IsDead() || Sentry->bDormant)
 	{
 		return;
 	}
@@ -43,6 +43,7 @@ void AAetheriaSentryAIController::Tick(float DeltaSeconds)
 	if (Captain && CanSeeCaptain())
 	{
 		SinceSeen = 0.0f;
+		Sentry->bHasSeenCaptain = true;
 		// turn to face the Captain
 		const FRotator Want = (Captain->GetActorLocation() - Sentry->GetActorLocation()).Rotation();
 		Sentry->SetActorRotation(FMath::RInterpTo(Sentry->GetActorRotation(), FRotator(0.0f, Want.Yaw, 0.0f), DeltaSeconds, 6.0f));
