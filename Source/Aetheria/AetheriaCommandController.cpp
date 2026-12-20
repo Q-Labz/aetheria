@@ -163,11 +163,16 @@ void AAetheriaCommandController::ShowStarMap()
 
 bool AAetheriaCommandController::IsIdleForSave() const
 {
-	return false;
+	return GI && PendingNextCouncil.IsNone() && PendingStartBattle.IsNone() && PendingAftermath.IsNone()
+		&& GI->PendingBattle.IsNone();
 }
 
 void AAetheriaCommandController::AutosaveIfIdle()
 {
+	if (IsIdleForSave() && !GI->SaveCampaign())
+	{
+		UE_LOG(LogAetheria, Warning, TEXT("Autosave failed."));
+	}
 }
 
 void AAetheriaCommandController::PlaySequence(FName Row, FName AfterKey)

@@ -41,7 +41,7 @@ namespace AetheriaSaveTest
 
 		explicit FSlotGuard(const FString& InSlot) : Slot(InSlot)
 		{
-			bHad = UGameplayStatics::LoadDataFromSlot(Saved, Slot, 0);
+			bHad = UGameplayStatics::DoesSaveGameExist(Slot, 0) && UGameplayStatics::LoadDataFromSlot(Saved, Slot, 0);
 		}
 		~FSlotGuard()
 		{
