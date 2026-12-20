@@ -8,6 +8,7 @@
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
+#include "Serialization/CustomVersion.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
 #include "Serialization/ObjectAndNameAsStringProxyArchive.h"
@@ -34,12 +35,71 @@ namespace AetheriaSave
 		}
 	}
 
-	/** The SaveGame-tagged properties of a game instance, in tagged form (missing fields keep their defaults on read) */
-	void SerializeTagged(UAetheriaGameInstance* GI, FArchive& Inner)
+	/** The engine and custom versions the campaign bytes were written with, so a later engine reads them as written */
+	struct FVersions
+	{
+		int32 UE4 = 0;
+		int32 UE5 = 0;
+		int32 Licensee = 0;
+		FCustomVersionContainer Custom;
+
+		/** Custom versions as a count then (key, version) pairs; on read the count is capped by the bytes left */
+		void Serialize(FArchive& Ar)
+		{
+			Ar << UE4 << UE5 << Licensee;
+			int32 Count = 0;
+			if (Ar.IsSaving())
+			{
+				const FCustomVersionArray& All = Custom.GetAllVersions();
+				Count = All.Num();
+				Ar << Count;
+				for (const FCustomVersion& Entry : All)
+				{
+					FGuid Key = Entry.Key;
+					int32 Value = Entry.Version;
+					Ar << Key << Value;
+				}
+				return;
+			}
+			Ar << Count;
+			constexpr int64 EntrySize = sizeof(FGuid) + sizeof(int32);
+			if (Count < 0 || Count > (Ar.TotalSize() - Ar.Tell()) / EntrySize)
+			{
+				Ar.SetError();
+				return;
+			}
+			for (int32 Index = 0; Index < Count && !Ar.IsError(); ++Index)
+			{
+				FGuid Key;
+				int32 Value = 0;
+				Ar << Key << Value;
+				Custom.SetVersion(Key, Value, NAME_None);
+			}
+		}
+	};
+
+	/**
+	 * The SaveGame-tagged properties of a game instance, in tagged form (missing fields keep their defaults on read).
+	 * Reading applies Read's versions first; writing reports the versions used in Written.
+	 */
+	void SerializeTagged(UAetheriaGameInstance* GI, FArchive& Inner, const FVersions* Read, FVersions* Written)
 	{
 		FObjectAndNameAsStringProxyArchive Ar(Inner, true);
 		Ar.ArIsSaveGame = true;
+		if (Read)
+		{
+			Ar.SetUEVer(FPackageFileVersion(Read->UE4, static_cast<EUnrealEngineObjectCurrentVersion>(Read->UE5)));
+			Ar.SetLicenseeUEVer(Read->Licensee);
+			Ar.SetCustomVersions(Read->Custom);
+		}
 		GI->GetClass()->SerializeTaggedProperties(Ar, reinterpret_cast<uint8*>(GI), GI->GetClass(), nullptr);
+		if (Written)
+		{
+			Written->UE4 = Ar.UEVer().FileVersionUE4;
+			Written->UE5 = static_cast<int32>(Ar.UEVer().FileVersionUE5);
+			Written->Licensee = Ar.LicenseeUEVer();
+			Written->Custom = Ar.GetCustomVersions();
+		}
 	}
 }
 
@@ -53,19 +113,27 @@ bool UAetheriaGameInstance::SerializeCampaign(TArray<uint8>& Out) const
 {
 	TArray<uint8> Payload;
 	FMemoryWriter Writer(Payload, true);
-	AetheriaSave::SerializeTagged(const_cast<UAetheriaGameInstance*>(this), Writer);
+	AetheriaSave::FVersions Versions;
+	AetheriaSave::SerializeTagged(const_cast<UAetheriaGameInstance*>(this), Writer, nullptr, &Versions);
 	if (Writer.IsError())
 	{
 		return false;
 	}
 
-	Out.Reset(AetheriaSave::HeaderSize + Payload.Num());
+	// body: the versions the payload was written with, then the payload
+	TArray<uint8> Body;
+	FMemoryWriter BodyWriter(Body, true);
+	Versions.Serialize(BodyWriter);
+	Body.Append(Payload);
+
+	// header: magic, body length, body CRC; the CRC covers the version block too, so nothing is parsed unchecked
+	Out.Reset();
 	FMemoryWriter Header(Out, true);
 	uint32 Magic = AetheriaSave::Magic;
-	int32 Length = Payload.Num();
-	uint32 Crc = FCrc::MemCrc32(Payload.GetData(), Payload.Num());
+	int32 Length = Body.Num();
+	uint32 Crc = FCrc::MemCrc32(Body.GetData(), Body.Num());
 	Header << Magic << Length << Crc;
-	Out.Append(Payload);
+	Out.Append(Body);
 	return true;
 }
 
@@ -88,11 +156,26 @@ bool UAetheriaGameInstance::DeserializeCampaign(const TArray<uint8>& In, int32 V
 		return false;
 	}
 
+	// version 1 saves carry no version block: they were written by this engine's format
+	const TArray<uint8> Body(In.GetData() + AetheriaSave::HeaderSize, Length);
+	FMemoryReader BodyReader(Body, true);
+	AetheriaSave::FVersions Versions;
+	const bool bHasVersions = Version >= 2;
+	if (bHasVersions)
+	{
+		Versions.Serialize(BodyReader);
+		if (BodyReader.IsError())
+		{
+			return false;
+		}
+	}
+	const int64 Offset = BodyReader.Tell();
+	const TArray<uint8> Payload(Body.GetData() + Offset, Body.Num() - Offset);
+
 	// read into a scratch game instance, so a failure leaves this campaign untouched
-	const TArray<uint8> Payload(In.GetData() + AetheriaSave::HeaderSize, Length);
 	UAetheriaGameInstance* Loaded = NewObject<UAetheriaGameInstance>(GetTransientPackage(), GetClass());
 	FMemoryReader Reader(Payload, true);
-	AetheriaSave::SerializeTagged(Loaded, Reader);
+	AetheriaSave::SerializeTagged(Loaded, Reader, bHasVersions ? &Versions : nullptr, nullptr);
 	if (Reader.IsError())
 	{
 		return false;
@@ -195,6 +278,20 @@ float UAetheriaGameInstance::GetVolume(E_Volume Which) const
 
 void UAetheriaGameInstance::SetVolume(E_Volume Which, float Value)
 {
+	PreviewVolume(Which, Value);
+	SaveSettings();
+}
+
+void UAetheriaGameInstance::SaveSettings()
+{
+	if (UAetheriaSettingsSave* S = GetSettings())
+	{
+		UGameplayStatics::SaveGameToSlot(S, SettingsSlot, 0);
+	}
+}
+
+void UAetheriaGameInstance::PreviewVolume(E_Volume Which, float Value)
+{
 	UAetheriaSettingsSave* S = GetSettings();
 	if (!S)
 	{
@@ -207,7 +304,6 @@ void UAetheriaGameInstance::SetVolume(E_Volume Which, float Value)
 	case E_Volume::Effects: S->Effects = Value; break;
 	default:                S->Master = Value; break;
 	}
-	UGameplayStatics::SaveGameToSlot(S, SettingsSlot, 0);
 	ApplyAudioSettings();
 }
 

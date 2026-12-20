@@ -26,7 +26,7 @@ class UAetheriaSaveGame : public USaveGame
 
 public:
 
-	static constexpr int32 CurrentVersion = 1;
+	static constexpr int32 CurrentVersion = 2;
 
 	UPROPERTY()
 	int32 Version = CurrentVersion;

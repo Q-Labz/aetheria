@@ -4,6 +4,11 @@
 #include "AetheriaGameInstance.h"
 #include "AetheriaSaveGame.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/Crc.h"
+#include "Serialization/CustomVersion.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
+#include "UObject/ObjectVersion.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -85,6 +90,63 @@ bool FAetheriaSaveRoundTripTest::RunTest(const FString& Parameters)
 		&& GI->PendingShipments[0].Kind == TEXT("BioGel") && GI->PendingShipments[0].ArrivesAfterLeaps == 2);
 	TestTrue(TEXT("LastReport is not saved"), GI->LastReport.IsEmpty());
 	TestEqual(TEXT("PendingBattle is not saved"), GI->PendingBattle, FName(NAME_None));
+
+	// the bytes carry the engine versions they were written with, after magic, length and CRC
+	{
+		TArray<uint8> VersionBytes;
+		AetheriaSaveTest::MakeCampaign()->SerializeCampaign(VersionBytes);
+		FMemoryReader Header(VersionBytes, true);
+		uint32 Magic = 0, Crc = 0;
+		int32 Length = 0, UE4 = 0, UE5 = 0, Licensee = 0;
+		Header << Magic << Length << Crc << UE4 << UE5 << Licensee;
+		int32 CustomCount = 0;
+		Header << CustomCount;
+		TestTrue(TEXT("Custom version count is sane"), CustomCount >= 0 && CustomCount < 1000);
+		for (int32 Index = 0; Index < CustomCount; ++Index)
+		{
+			FGuid Key;
+			int32 Value = 0;
+			Header << Key << Value;
+		}
+		TestEqual(TEXT("UE4 version recorded"), UE4, GPackageFileUEVersion.FileVersionUE4);
+		TestEqual(TEXT("UE5 version recorded"), UE5, static_cast<int32>(GPackageFileUEVersion.FileVersionUE5));
+		TestEqual(TEXT("The CRC covers the version block and payload"), Length, VersionBytes.Num() - 12);
+
+		// a version 1 save: the same payload with no version block still loads
+		const TArray<uint8> Payload(VersionBytes.GetData() + Header.Tell(), VersionBytes.Num() - Header.Tell());
+		int32 V1Length = Payload.Num();
+		uint32 V1Crc = FCrc::MemCrc32(Payload.GetData(), Payload.Num());
+		TArray<uint8> V1;
+		FMemoryWriter V1Writer(V1, true);
+		V1Writer << Magic << V1Length << V1Crc;
+		V1.Append(Payload);
+		UAetheriaGameInstance* Old = NewObject<UAetheriaGameInstance>(GetTransientPackage());
+		TestTrue(TEXT("A version 1 save loads"), Old->DeserializeCampaign(V1, 1));
+
+		// a version 2 header over a body with no version block fails its checks instead of reading garbage counts
+		TArray<uint8> NoVersions;
+		FMemoryWriter NoVersionsWriter(NoVersions, true);
+		NoVersionsWriter << Magic << V1Length << V1Crc;
+		NoVersions.Append(Payload);
+		UAetheriaGameInstance* Bad = NewObject<UAetheriaGameInstance>(GetTransientPackage());
+		Bad->Instability = 7.0f;
+		const bool bLoaded = Bad->DeserializeCampaign(NoVersions, UAetheriaSaveGame::CurrentVersion);
+		TestTrue(TEXT("A body with no version block is rejected or read safely"), !bLoaded || Bad->Instability == 61.0f);
+		TestEqual(TEXT("A version 1 save restores its values"), Old->Instability, 61.0f);
+	}
+
+	// a saved star the chart no longer has resumes at the act's start
+	{
+		UAetheriaGameInstance* Lost = NewObject<UAetheriaGameInstance>(GetTransientPackage());
+		Lost->CurrentNode = TEXT("NoSuchStar");
+		TArray<uint8> VersionBytes;
+		Lost->SerializeCampaign(VersionBytes);
+		UAetheriaGameInstance* Found = NewObject<UAetheriaGameInstance>(GetTransientPackage());
+		TestTrue(TEXT("A save with an unknown star loads"), Found->DeserializeCampaign(VersionBytes, UAetheriaSaveGame::CurrentVersion));
+		TestEqual(TEXT("An unknown star falls back to the act's start"), Found->CurrentNode,
+			GetDefault<UAetheriaGameInstance>()->CurrentNode);
+	}
+
 	return true;
 }
 

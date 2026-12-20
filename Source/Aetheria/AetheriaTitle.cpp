@@ -30,7 +30,8 @@ namespace AetheriaTitleUI
 {
 	const FName CommandLevel = TEXT("L_Command");
 
-	const TCHAR* QualityNames[] = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic") };
+	const TCHAR* QualityNames[] = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic") };
+	const TCHAR* CustomQuality = TEXT("Custom");
 	const TCHAR* WindowModeNames[] = { TEXT("Fullscreen"), TEXT("Windowed Fullscreen"), TEXT("Windowed") };
 
 	/** A label on the left, the control on the right */
@@ -454,8 +455,17 @@ void UAetheriaSettingsMenu::NativeConstruct()
 		{
 			QualityBox->AddOption(Name);
 		}
+		// -1 is a mix of levels: shown as Custom, which applies nothing
 		const int32 Level = Settings ? Settings->GetOverallScalabilityLevel() : 3;
-		QualityBox->SetSelectedIndex(Level >= 0 && Level <= 3 ? Level : 3);
+		if (Level < 0 || Level >= static_cast<int32>(UE_ARRAY_COUNT(AetheriaTitleUI::QualityNames)))
+		{
+			QualityBox->AddOption(AetheriaTitleUI::CustomQuality);
+			QualityBox->SetSelectedOption(AetheriaTitleUI::CustomQuality);
+		}
+		else
+		{
+			QualityBox->SetSelectedIndex(Level);
+		}
 		QualityBox->OnSelectionChanged.AddUniqueDynamic(this, &UAetheriaSettingsMenu::HandleQuality);
 	}
 	if (ResolutionBox)
@@ -516,9 +526,14 @@ void UAetheriaSettingsMenu::NativeConstruct()
 
 void UAetheriaSettingsMenu::HandleQuality(FString Selected, ESelectInfo::Type How)
 {
+	// arrowing through an open list previews nothing: only a choice applies
+	if (How == ESelectInfo::OnNavigation)
+	{
+		return;
+	}
 	UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
 	const int32 Level = QualityBox ? QualityBox->GetSelectedIndex() : INDEX_NONE;
-	if (Settings && Level != INDEX_NONE)
+	if (Settings && Level >= 0 && Level < static_cast<int32>(UE_ARRAY_COUNT(AetheriaTitleUI::QualityNames)))
 	{
 		Settings->SetOverallScalabilityLevel(Level);
 		Settings->ApplySettings(false);
@@ -527,6 +542,11 @@ void UAetheriaSettingsMenu::HandleQuality(FString Selected, ESelectInfo::Type Ho
 
 void UAetheriaSettingsMenu::HandleResolution(FString Selected, ESelectInfo::Type How)
 {
+	// arrowing through an open list previews nothing: only a choice applies
+	if (How == ESelectInfo::OnNavigation)
+	{
+		return;
+	}
 	UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
 	FString W, H;
 	if (Settings && Selected.Split(TEXT("x"), &W, &H))
@@ -538,6 +558,11 @@ void UAetheriaSettingsMenu::HandleResolution(FString Selected, ESelectInfo::Type
 
 void UAetheriaSettingsMenu::HandleWindowMode(FString Selected, ESelectInfo::Type How)
 {
+	// arrowing through an open list previews nothing: only a choice applies
+	if (How == ESelectInfo::OnNavigation)
+	{
+		return;
+	}
 	UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
 	const int32 Index = WindowModeBox ? WindowModeBox->GetSelectedIndex() : INDEX_NONE;
 	if (Settings && Index != INDEX_NONE)
@@ -560,7 +585,7 @@ void UAetheriaSettingsMenu::HandleMaster(float Value)
 {
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
-		GI->SetVolume(E_Volume::Master, Value);
+		GI->PreviewVolume(E_Volume::Master, Value);
 	}
 }
 
@@ -568,7 +593,7 @@ void UAetheriaSettingsMenu::HandleMusic(float Value)
 {
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
-		GI->SetVolume(E_Volume::Music, Value);
+		GI->PreviewVolume(E_Volume::Music, Value);
 	}
 }
 
@@ -576,12 +601,16 @@ void UAetheriaSettingsMenu::HandleEffects(float Value)
 {
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
-		GI->SetVolume(E_Volume::Effects, Value);
+		GI->PreviewVolume(E_Volume::Effects, Value);
 	}
 }
 
 void UAetheriaSettingsMenu::HandleBack()
 {
+	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
+	{
+		GI->SaveSettings();
+	}
 	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
 	{
 		Settings->SaveSettings();

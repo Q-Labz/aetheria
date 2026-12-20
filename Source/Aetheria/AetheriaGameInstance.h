@@ -333,6 +333,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Settings")
 	void ApplyAudioSettings();
 
+	/** Sets and applies a volume without writing it (for a dragged slider); SaveSettings writes it */
+	void PreviewVolume(E_Volume Which, float Value);
+	void SaveSettings();
+
 	virtual void Init() override;
 
 private:

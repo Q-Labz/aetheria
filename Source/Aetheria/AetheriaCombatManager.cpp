@@ -656,6 +656,11 @@ void AAetheriaCombatManager::ReturnToCommand()
 {
 	// withdrawing from a lost council battle: that council's choice is open again back on the bridge
 	UAetheriaGameInstance* GI = GetAetheriaGameInstance();
+	if (bDefeated && GI)
+	{
+		// the engagement is abandoned, not pending: left set, it would hold off the star map's autosave
+		GI->PendingBattle = NAME_None;
+	}
 	if (bDefeated && GI && !GI->PendingBattleCouncil.IsNone())
 	{
 		GI->StoryFlags.Remove(FName(*(TEXT("Council_") + GI->PendingBattleCouncil.ToString())));
