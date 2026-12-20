@@ -48,8 +48,10 @@ New flow at that node:
 
 1. `VaultOfRecords_Arrival` plays as today.
 2. A new short sequence, `VaultOfRecords_Landing` (Vex/Lyra, formal naval register), proposes going down in person:
-   the record cannot be pulled remotely. The player is **asked**: *Go down* or *Pull back* (the crew advise; the
-   player decides).
+   the core record can be read from orbit (as today), but the lattice holds older records that only a landing party
+   can reach, and the core reads cleaner on site. The player is **asked**: *Go down* or *Pull back* (the crew advise;
+   the player decides). [My call, from the builder check: this keeps *Pull back* consistent with the `Records`
+   council, which assumes the record is accessible.]
    - *Pull back* → the `Records` council runs exactly as today (the mission is optional; nothing is lost but its
      log entries and flag).
    - *Go down* → travel to the surface level.
@@ -78,6 +80,9 @@ Beats (about 10–15 minutes):
    - **Fight route:** one encounter of 3–4 sentries in the gallery, cover from pillars and lattice.
    - **Quiet route:** a longer traversal through the maintenance lattice, 2 extra records, one patrolling sentry that
      can be avoided or fought.
+   - The route is **the path walked**, not whether the Captain fired: a lattice door seals behind the Captain a few
+     metres into either branch, so the choice locks then (`VaultRouteFought` or `VaultRouteQuiet`). Fighting the
+     patrol on the quiet route does not change the route. [My call, from the builder check.]
 4. **The core.** Both routes meet at the Vault core. A single interaction retrieves the record (no reveal here: the
    comm line says the record must be read aboard).
 5. **Extraction.** A short final encounter (2 sentries) on the way back to the shuttle, or none on the quiet route
@@ -131,13 +136,17 @@ a crosshair while aiming, comm subtitles with the speaker's name, and the missio
 - **Campaign hand-off**: the game instance carries `PendingSurfaceMission` (like `PendingBattle`); the command
   controller travels to the surface level and, on return, plays the debrief and runs the `Records` council. New
   narrative rows go in `BuildData/Narrative/*.json` and are loaded with `load_narrative_tables`.
-- **Saving**: no saving on the surface. The star-map autosave rule is unchanged. Quitting mid-mission and
-  continuing returns to the `VaultOfRecords` landing question.
+- **Saving**: no saving on the surface. One new save point: the game autosaves when the landing question is shown
+  (`NextScreen` = the landing question), so quitting mid-mission and continuing returns to that question, not to
+  the Pyre Gate before the leap. [My call, from the builder check.] The star-map autosave rule is otherwise
+  unchanged.
 - **Assets**:
+  - Fab: Claude installs free Fab listings through the editor's Fab tools (as for the visual upgrade); anything
+    paid goes to the user with its price first. The look must hold with on-disk assets alone if no Fab asset fits.
   - Captain stand-in: the Mannequin (`SKM_Manny`) with dark naval-coat colours, using the Mannequins pistol/rifle,
     hit-react and death animations. A coat-and-collar model is searched on Fab (free first; anything paid comes to
     the user with its price).
-  - Sentries: `SciFiSoldier02` (same skeleton family) re-materialed as glass/ash with a red-violet core, or a Fab
+  - Sentries: `SciFiSoldier02` (same skeleton family) retargeted from its UE4 skeleton to Manny's (IK Retargeter) and re-materialed as glass/ash with a red-violet core, or a Fab
     robot/construct if a better free one exists.
   - Vault: `scifi_kitbash` structural pieces re-materialed to ash and glass, plus Fab rock/cliff and glass assets;
     Lumen, volumetric fog in the shaft, the cinematic post-process from the battle map.
