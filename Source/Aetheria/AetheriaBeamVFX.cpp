@@ -4,6 +4,9 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace AetheriaVFX
@@ -107,6 +110,28 @@ void AAetheriaBeamVFX::Setup(FVector Start, FVector End, float Width, FLinearCol
 	{
 		SetLifeSpan(Life);
 		SetActorTickEnabled(true);
+
+		// fired beams only: a flash where it leaves, a burst where it lands
+		const FVector Direction = Span.GetSafeNormal();
+		SpawnBeamFX(MuzzleFX, Start, Direction, Width, Color);
+		SpawnBeamFX(ImpactFX, End, -Direction, Width, Color);
+	}
+}
+
+void AAetheriaBeamVFX::SpawnBeamFX(UNiagaraSystem* System, const FVector& Location, const FVector& Facing, float Width, const FLinearColor& Color) const
+{
+	UWorld* World = GetWorld();
+	if (!System || !World)
+	{
+		return;
+	}
+
+	const float Scale = FXScale * FMath::Max(0.25f, Width / 100.0f);
+	UNiagaraComponent* FX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Location,
+		Facing.IsNearlyZero() ? FRotator::ZeroRotator : Facing.Rotation(), FVector(Scale), true, true, ENCPoolMethod::AutoRelease);
+	if (FX && !FXColorParameter.IsNone())
+	{
+		FX->SetVariableLinearColor(FXColorParameter, Color);
 	}
 }
 
