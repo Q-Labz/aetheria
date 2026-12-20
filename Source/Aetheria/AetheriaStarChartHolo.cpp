@@ -15,6 +15,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
+#include "Misc/Crc.h"
 
 namespace AetheriaHolo
 {
@@ -79,6 +80,10 @@ void AAetheriaStarChartHolo::ClearChart()
 	for (UStaticMeshComponent* Beam : Beams) { if (Beam) { Beam->DestroyComponent(); } }
 	if (CurrentRing) { CurrentRing->DestroyComponent(); }
 	if (SelectRing) { SelectRing->DestroyComponent(); }
+	// the ambient system from the last build (spawned attached to the chart)
+	TArray<UNiagaraComponent*> Ambient;
+	GetComponents<UNiagaraComponent>(Ambient);
+	for (UNiagaraComponent* FXComp : Ambient) { if (FXComp) { FXComp->DestroyComponent(); } }
 	Nodes.Reset();
 	Labels.Reset();
 	Beams.Reset();
@@ -136,7 +141,7 @@ void AAetheriaStarChartHolo::BuildFrom(const UAetheriaGameInstance* Campaign)
 		}
 		// screen-like chart positions: right stays right, up on the chart is away from the camera
 		const FVector2D Disc = MapToDisc(Row->MapPos, Bounds, ChartRadius);
-		const float Lift = static_cast<float>(static_cast<int32>(GetTypeHash(ID) % 21) - 10);
+		const float Lift = static_cast<float>(static_cast<int32>(FCrc::StrCrc32(*ID.ToString()) % 21) - 10);
 		const FVector Home(-Disc.Y, Disc.X, ChartHeight + Lift);
 		NodeHome.Add(ID, Home);
 
@@ -190,6 +195,10 @@ void AAetheriaStarChartHolo::BuildFrom(const UAetheriaGameInstance* Campaign)
 				return;
 			}
 			Drawn.Add(Key);
+			if ((*To - *From).IsNearlyZero())
+			{
+				return; // two stars on one spot: no beam to draw
+			}
 			const bool bCharted = Campaign->ChartedRoutes.Contains(FName(*(Route.FromNode.ToString() + TEXT("_") + Route.ToNode.ToString())))
 				|| Campaign->ChartedRoutes.Contains(FName(*(Route.ToNode.ToString() + TEXT("_") + Route.FromNode.ToString())));
 

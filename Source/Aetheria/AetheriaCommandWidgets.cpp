@@ -930,7 +930,9 @@ void UAetheriaStarMap::HandleLeap()
 
 	Timers.SetTimer(ArriveTimer, FTimerDelegate::CreateWeakLambda(this, [this, Encounter]()
 	{
-		bBusy = false;
+		// with the hologram, this map is always replaced or covered after arrival (a fresh star map, a dialogue,
+		// a council, another level): staying busy keeps the hologram from taking hover under whatever comes next
+		bBusy = !Holo.IsValid() ? false : true;
 		if (AAetheriaCommandController* PC = GetCommandController())
 		{
 			PC->OnArrive(Encounter);
