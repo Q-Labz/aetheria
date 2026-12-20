@@ -7,6 +7,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
+#include "UObject/UObjectIterator.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -71,6 +73,43 @@ bool FAetheriaBeamVFXNullSafeTest::RunTest(const FString& Parameters)
 		Beam->Setup(FVector::ZeroVector, FVector(0.0f, 2000.0f, 0.0f), 40.0f, FLinearColor::White, 0.0f);
 		TestEqual(TEXT("Preview beam centred on its span"), Beam->GetActorLocation(), FVector(0.0f, 1000.0f, 0.0f));
 	}
+
+	// with effects set, only fired beams wide enough to carry a light show them: never a thin strand beside
+	// the main beam, a warning line, or the aiming preview
+	UNiagaraSystem* System = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/Hit/NS_Hit_02.NS_Hit_02"));
+	if (!TestNotNull(TEXT("Beam impact effect loads"), System))
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+		return false;
+	}
+	auto CountFX = [World]()
+	{
+		int32 Count = 0;
+		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
+		{
+			if (It->GetWorld() == World)
+			{
+				++Count;
+			}
+		}
+		return Count;
+	};
+	auto FireOnce = [World, System](float Width, float Life)
+	{
+		AAetheriaBeamVFX* Shot = World->SpawnActor<AAetheriaBeamVFX>(FVector::ZeroVector, FRotator::ZeroRotator);
+		Shot->ImpactFX = System;
+		Shot->MuzzleFX = System;
+		Shot->FXColorParameter = TEXT("Color");
+		Shot->Setup(FVector::ZeroVector, FVector(5000.0f, 0.0f, 0.0f), Width, FLinearColor::White, Life);
+	};
+	const int32 Before = CountFX();
+	FireOnce(70.0f, 0.5f);   // a strand
+	FireOnce(24.0f, 1.8f);   // a warning line
+	FireOnce(300.0f, 0.0f);  // a wide aiming preview
+	TestEqual(TEXT("Thin fired beams and previews spawn no effects"), CountFX(), Before);
+	FireOnce(300.0f, 0.6f);  // the main beam
+	TestEqual(TEXT("A wide fired beam spawns its muzzle flash and impact"), CountFX(), Before + 2);
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

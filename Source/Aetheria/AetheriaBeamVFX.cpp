@@ -111,10 +111,14 @@ void AAetheriaBeamVFX::Setup(FVector Start, FVector End, float Width, FLinearCol
 		SetLifeSpan(Life);
 		SetActorTickEnabled(true);
 
-		// fired beams only: a flash where it leaves, a burst where it lands
-		const FVector Direction = Span.GetSafeNormal();
-		SpawnBeamFX(MuzzleFX, Start, Direction, Width, Color);
-		SpawnBeamFX(ImpactFX, End, -Direction, Width, Color);
+		// fired main beams only (the ones wide enough to carry a light): a flash where it leaves, a burst where
+		// it lands. Thin beams are strands beside a main beam or a warning line, and must not show a hit
+		if (bLit)
+		{
+			const FVector Direction = Span.GetSafeNormal();
+			SpawnBeamFX(MuzzleFX, Start, Direction, Width, Color);
+			SpawnBeamFX(ImpactFX, End, -Direction, Width, Color);
+		}
 	}
 }
 
@@ -128,11 +132,17 @@ void AAetheriaBeamVFX::SpawnBeamFX(UNiagaraSystem* System, const FVector& Locati
 
 	const float Scale = FXScale * FMath::Max(0.25f, Width / 100.0f);
 	UNiagaraComponent* FX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Location,
-		Facing.IsNearlyZero() ? FRotator::ZeroRotator : Facing.Rotation(), FVector(Scale), true, true, ENCPoolMethod::AutoRelease);
-	if (FX && !FXColorParameter.IsNone())
+		Facing.IsNearlyZero() ? FRotator::ZeroRotator : Facing.Rotation(), FVector(Scale), true, false, ENCPoolMethod::AutoRelease);
+	if (!FX)
+	{
+		return;
+	}
+	// colour before the first particle, so the pack's default never shows (and a pooled component never keeps an old one)
+	if (!FXColorParameter.IsNone())
 	{
 		FX->SetVariableLinearColor(FXColorParameter, Color);
 	}
+	FX->Activate(true);
 }
 
 void AAetheriaBeamVFX::Tick(float DeltaSeconds)
