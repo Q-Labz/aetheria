@@ -54,6 +54,18 @@ namespace AetheriaSurfaceTest
 		}
 	}
 
+	/** A test world has no game mode, so it never begins play: start spawned actors by hand, as the game would */
+	template <typename T>
+	T* SpawnStarted(UWorld* World, const FVector& Location)
+	{
+		T* Actor = World->SpawnActor<T>(Location, FRotator::ZeroRotator);
+		if (Actor && !Actor->HasActorBegunPlay())
+		{
+			Actor->DispatchBeginPlay();
+		}
+		return Actor;
+	}
+
 	int32 CountBolts(UWorld* World)
 	{
 		int32 Count = 0;
@@ -128,7 +140,7 @@ bool FAetheriaSurfaceScanTest::RunTest(const FString& Parameters)
 	FTestWorld TestWorld;
 	UWorld* World = TestWorld.World;
 	AAetheriaMissionDirector* Director = World->SpawnActor<AAetheriaMissionDirector>();
-	AAetheriaCaptainCharacter* Captain = World->SpawnActor<AAetheriaCaptainCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	AAetheriaCaptainCharacter* Captain = SpawnStarted<AAetheriaCaptainCharacter>(World, FVector::ZeroVector);
 	if (!TestNotNull(TEXT("Captain spawns"), Captain) || !TestNotNull(TEXT("Director spawns"), Director))
 	{
 		return false;
@@ -158,8 +170,8 @@ bool FAetheriaSurfaceBoltTest::RunTest(const FString& Parameters)
 {
 	FTestWorld TestWorld;
 	UWorld* World = TestWorld.World;
-	AAetheriaArchiveSentry* Shooter = World->SpawnActor<AAetheriaArchiveSentry>(FVector(0.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
-	AAetheriaArchiveSentry* Target = World->SpawnActor<AAetheriaArchiveSentry>(FVector(500.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
+	AAetheriaArchiveSentry* Shooter = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(0.0f, 0.0f, 100.0f));
+	AAetheriaArchiveSentry* Target = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(500.0f, 0.0f, 100.0f));
 	AAetheriaSurfaceBolt* Bolt = World->SpawnActor<AAetheriaSurfaceBolt>(FVector(0.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("Actors spawn"), Bolt) || !Shooter || !Target)
 	{
@@ -216,11 +228,11 @@ bool FAetheriaSurfaceCheckpointTest::RunTest(const FString& Parameters)
 	FTestWorld TestWorld;
 	UWorld* World = TestWorld.World;
 	AAetheriaMissionDirector* Director = World->SpawnActor<AAetheriaMissionDirector>();
-	AAetheriaCaptainCharacter* Captain = World->SpawnActor<AAetheriaCaptainCharacter>(FVector(0.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+	AAetheriaCaptainCharacter* Captain = SpawnStarted<AAetheriaCaptainCharacter>(World, FVector(0.0f, 0.0f, 200.0f));
 	AActor* P1 = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(FVector(0.0f, 0.0f, 200.0f)));
 	AActor* P2 = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(FVector(3000.0f, 0.0f, 200.0f)));
-	AAetheriaArchiveSentry* Dead = World->SpawnActor<AAetheriaArchiveSentry>(FVector(1000.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
-	AAetheriaArchiveSentry* Live = World->SpawnActor<AAetheriaArchiveSentry>(FVector(1500.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+	AAetheriaArchiveSentry* Dead = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(1000.0f, 0.0f, 200.0f));
+	AAetheriaArchiveSentry* Live = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(1500.0f, 0.0f, 200.0f));
 	if (!TestNotNull(TEXT("Actors spawn"), Captain) || !Dead || !Live || !P1 || !P2)
 	{
 		return false;
@@ -287,7 +299,7 @@ bool FAetheriaSurfaceTelegraphTest::RunTest(const FString& Parameters)
 {
 	FTestWorld TestWorld;
 	UWorld* World = TestWorld.World;
-	AAetheriaArchiveSentry* Sentry = World->SpawnActor<AAetheriaArchiveSentry>(FVector(0.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+	AAetheriaArchiveSentry* Sentry = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(0.0f, 0.0f, 200.0f));
 	if (!TestNotNull(TEXT("Sentry spawns"), Sentry))
 	{
 		return false;
@@ -315,7 +327,7 @@ bool FAetheriaSurfaceSentryDeathTest::RunTest(const FString& Parameters)
 {
 	FTestWorld TestWorld;
 	UWorld* World = TestWorld.World;
-	AAetheriaArchiveSentry* Sentry = World->SpawnActor<AAetheriaArchiveSentry>(FVector(0.0f, 0.0f, 200.0f), FRotator::ZeroRotator);
+	AAetheriaArchiveSentry* Sentry = SpawnStarted<AAetheriaArchiveSentry>(World, FVector(0.0f, 0.0f, 200.0f));
 	if (!TestNotNull(TEXT("Sentry spawns"), Sentry))
 	{
 		return false;

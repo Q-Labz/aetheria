@@ -196,6 +196,15 @@ bool UAetheriaGameInstance::DeserializeCampaign(const TArray<uint8>& In, int32 V
 		UE_LOG(LogAetheria, Warning, TEXT("Saved node %s is not on the act's chart; resuming at the act's start."), *CurrentNode.ToString());
 		CurrentNode = CurrentAct >= 7 ? ActStartNode(CurrentAct) : GetClass()->GetDefaultObject<UAetheriaGameInstance>()->CurrentNode;
 	}
+	// where Continue resumes: a ground mission offered but not finished reopens its offer; a finished one its debrief
+	if (!PendingSurfaceMission.IsNone())
+	{
+		NextScreen = StoryFlags.Contains(FName(*(TEXT("SurfaceDone_") + PendingSurfaceMission.ToString()))) ? TEXT("PostSurface") : TEXT("SurfaceOffer");
+	}
+	else
+	{
+		NextScreen = TEXT("StarMap");
+	}
 	OnCampaignStateChanged.Broadcast();
 	return true;
 }

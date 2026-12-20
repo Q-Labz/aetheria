@@ -2,6 +2,7 @@
 
 #include "AetheriaGameInstance.h"
 #include "Engine/DataTable.h"
+#include "Misc/PackageName.h"
 #include "Aetheria.h"
 
 UAetheriaGameInstance::UAetheriaGameInstance()
@@ -758,8 +759,48 @@ void UAetheriaGameInstance::ResetCampaign()
 
 // ---- Ground missions (filled in by the planet-missions plan) ----
 
-const FS_SurfaceMission* UAetheriaGameInstance::GetSurfaceMission(FName Mission) const { return nullptr; }
-void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Route, const TArray<FName>& Log) {}
+const FS_SurfaceMission* UAetheriaGameInstance::GetSurfaceMission(FName Mission) const
+{
+	static const TCHAR* DefaultPath = TEXT("/Game/Aetheria/Data/DT_SurfaceMissions.DT_SurfaceMissions");
+	const UDataTable* Table = SurfaceMissionsTable.IsNull()
+		? (FPackageName::DoesPackageExist(TEXT("/Game/Aetheria/Data/DT_SurfaceMissions")) ? LoadObject<UDataTable>(nullptr, DefaultPath) : nullptr)
+		: SurfaceMissionsTable.LoadSynchronous();
+	return Table && !Mission.IsNone() ? Table->FindRow<FS_SurfaceMission>(Mission, TEXT("GetSurfaceMission"), false) : nullptr;
+}
+
+namespace AetheriaSurfaceFlags
+{
+	FName Pick(FName FromRow, FName Mission, const TCHAR* Suffix)
+	{
+		return FromRow.IsNone() ? FName(*(Mission.ToString() + Suffix)) : FromRow;
+	}
+	FName Done(FName Mission) { return FName(*(TEXT("SurfaceDone_") + Mission.ToString())); }
+	FName Declined(FName Mission) { return FName(*(TEXT("SurfaceDeclined_") + Mission.ToString())); }
+}
+
+void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Route, const TArray<FName>& Log)
+{
+	using namespace AetheriaSurfaceFlags;
+	const FS_SurfaceMission* Row = GetSurfaceMission(Mission);
+	StoryFlags.Add(Pick(Row ? Row->DescendedFlag : NAME_None, Mission, TEXT("Descended")));
+	if (Route == E_SurfaceRoute::Fought)
+	{
+		StoryFlags.Add(Pick(Row ? Row->FoughtFlag : NAME_None, Mission, TEXT("RouteFought")));
+	}
+	else if (Route == E_SurfaceRoute::Quiet)
+	{
+		StoryFlags.Add(Pick(Row ? Row->QuietFlag : NAME_None, Mission, TEXT("RouteQuiet")));
+	}
+	StoryFlags.Add(Done(Mission));
+	for (const FName& Record : Log)
+	{
+		AddSurfaceLog(Record);
+	}
+	PendingSurfaceMission = Mission;
+	LastSurfaceRoute = Route;
+	NextScreen = TEXT("PostSurface");
+}
+
 void UAetheriaGameInstance::AddSurfaceLog(FName RecordID)
 {
 	if (!RecordID.IsNone())
@@ -767,5 +808,14 @@ void UAetheriaGameInstance::AddSurfaceLog(FName RecordID)
 		SurfaceLog.AddUnique(RecordID);
 	}
 }
-bool UAetheriaGameInstance::ShouldOfferSurface(FName Mission) const { return false; }
-void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission) {}
+
+bool UAetheriaGameInstance::ShouldOfferSurface(FName Mission) const
+{
+	using namespace AetheriaSurfaceFlags;
+	return !Mission.IsNone() && !StoryFlags.Contains(Done(Mission)) && !StoryFlags.Contains(Declined(Mission));
+}
+
+void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission)
+{
+	StoryFlags.Add(AetheriaSurfaceFlags::Declined(Mission));
+}

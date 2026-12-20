@@ -339,7 +339,7 @@ void UAetheriaTitleMenu::HandleContinue()
 		}
 		return;
 	}
-	GI->NextScreen = TEXT("StarMap");
+	// LoadCampaign chose where to resume (the star map, or a ground mission's offer or debrief)
 	OpenCommand();
 }
 
