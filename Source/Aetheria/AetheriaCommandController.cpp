@@ -60,6 +60,10 @@ void AAetheriaCommandController::BeginPlay()
 	UseCommandCamera();
 	FocusWidget(nullptr);
 
+	if (GI)
+	{
+		GI->ApplyAudioSettings();
+	}
 	if (!GI)
 	{
 		UE_LOG(LogAetheria, Error, TEXT("PC_Command needs BP_AetheriaGameInstance as the Game Instance."));
