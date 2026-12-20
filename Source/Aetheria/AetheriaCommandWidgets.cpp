@@ -746,14 +746,22 @@ void UAetheriaStarMap::Refresh()
 	SetText(AdvisorBark, Bark);
 
 	// bars
+	// the bars slide to new values in NativeTick; first refresh snaps
+	ShownNumbers.Add(TEXT("InstabilityTarget"), GI->Instability);
+	ShownNumbers.Add(TEXT("ProjectedTarget"), FMath::Min(Projected, 100.0f));
+	if (!ShownNumbers.Contains(TEXT("Instability")))
+	{
+		ShownNumbers.Add(TEXT("Instability"), GI->Instability);
+		ShownNumbers.Add(TEXT("Projected"), FMath::Min(Projected, 100.0f));
+	}
 	if (InstabilityBar)
 	{
-		InstabilityBar->SetPercent(GI->Instability / 100.0f);
+		InstabilityBar->SetPercent(ShownNumbers[TEXT("Instability")] / 100.0f);
 		InstabilityBar->SetFillColorAndOpacity(InstabilityColor(GI->Instability));
 	}
 	if (ProjectedBar)
 	{
-		ProjectedBar->SetPercent(FMath::Min(Projected, 100.0f) / 100.0f);
+		ProjectedBar->SetPercent(ShownNumbers[TEXT("Projected")] / 100.0f);
 		FLinearColor Ghost = InstabilityColor(Projected);
 		Ghost.A = 0.35f;
 		ProjectedBar->SetFillColorAndOpacity(Ghost);
@@ -893,10 +901,24 @@ void UAetheriaStarMap::HandleLeap()
 	}
 
 	SetBusy(true);
-	SetShown(FlashOverlay, true);
 	AetheriaAudio::PlayUI(this, TEXT("M_Sting_Leap"), 0.8f);
 	FTimerManager& Timers = GetWorld()->GetTimerManager();
-	Timers.SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetShown(FlashOverlay, false); }), 0.6f, false);
+	if (Holo.IsValid())
+	{
+		// the chart folds toward the destination first; the white flash lands as it peaks
+		Holo->SetInteractive(false);
+		Holo->PlayLeap(SelectedNode, 1.5f);
+		Timers.SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			SetShown(FlashOverlay, true);
+			GetWorld()->GetTimerManager().SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetShown(FlashOverlay, false); }), 0.6f, false);
+		}), 1.2f, false);
+	}
+	else
+	{
+		SetShown(FlashOverlay, true);
+		Timers.SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetShown(FlashOverlay, false); }), 0.6f, false);
+	}
 
 	const E_Encounter Encounter = GI->ExecuteLeap(SelectedNode);
 	SelectedNode = NAME_None;
@@ -1333,6 +1355,37 @@ void UAetheriaSliceEnd::HandleQuit()
 void UAetheriaStarMap::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// the decision panel slides in from the right over 0.35 s
+	OpenTime += InDeltaTime;
+	if (UWidget* Panel = WidgetTree ? WidgetTree->FindWidget(TEXT("InfoPanel")) : nullptr)
+	{
+		const float T = FMath::Clamp(OpenTime / 0.35f, 0.0f, 1.0f);
+		Panel->SetRenderTranslation(FVector2D(60.0f * FMath::Square(1.0f - T), 0.0f));
+		Panel->SetRenderOpacity(T);
+	}
+
+	// bars ease toward their targets (about 0.4 s to settle)
+	auto Ease = [this, InDeltaTime](const TCHAR* Key, const TCHAR* TargetKey) -> float
+	{
+		const float* Target = ShownNumbers.Find(TargetKey);
+		float& Shown = ShownNumbers.FindOrAdd(Key, Target ? *Target : 0.0f);
+		if (Target)
+		{
+			Shown = FMath::FInterpTo(Shown, *Target, InDeltaTime, 10.0f);
+		}
+		return Shown;
+	};
+	const float Instability = Ease(TEXT("Instability"), TEXT("InstabilityTarget"));
+	const float ProjectedShown = Ease(TEXT("Projected"), TEXT("ProjectedTarget"));
+	if (InstabilityBar) { InstabilityBar->SetPercent(Instability / 100.0f); }
+	if (ProjectedBar) { ProjectedBar->SetPercent(ProjectedShown / 100.0f); }
+
+	// the hologram takes clicks again once its leap has played out and the map is idle
+	if (Holo.IsValid() && !bBusy && !Holo->IsLeaping())
+	{
+		Holo->SetInteractive(true);
+	}
 }
 
 void UAetheriaStarMap::HandleHoloStarClicked(FName NodeID)

@@ -428,7 +428,7 @@ void AAetheriaStarChartHolo::PlaceCamera(float DeltaSeconds)
 	const FVector Centre = Root->GetComponentTransform().TransformPosition(FVector(0.0f, 0.0f, ChartHeight));
 	const FVector FocusPoint = Focus.IsNone() ? Centre : GetNodeLocation(Focus);
 	// the right-hand panel covers the right of the screen: aim right of the chart so it sits in the open part
-	const FVector PanelOffset = Root->GetComponentTransform().TransformVector(FVector(0.0f, 95.0f, 0.0f));
+	const FVector PanelOffset = Root->GetComponentTransform().TransformVector(FVector(0.0f, 60.0f, 0.0f));
 	const FVector LookAt = FMath::Lerp(Centre, FocusPoint, CameraAlpha) + PanelOffset;
 	const FVector Back = Root->GetComponentTransform().TransformVector(FVector(-430.0f, 0.0f, 170.0f));
 	const FVector Eye = LookAt + Back * (1.0f - 0.35f * CameraAlpha);
