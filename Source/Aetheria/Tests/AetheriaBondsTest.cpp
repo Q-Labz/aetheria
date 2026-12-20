@@ -65,8 +65,9 @@ namespace AetheriaBondsTest
 		return Out;
 	}
 
-	const FName Active(TEXT("Romance_TalaVane_Active"));
-	const FName Ended(TEXT("Romance_TalaVane_Ended"));
+	// functions, not namespace-scope FNames: those would be built before the name table at module load
+	FName Active() { return FName(TEXT("Romance_TalaVane_Active")); }
+	FName Ended() { return FName(TEXT("Romance_TalaVane_Ended")); }
 }
 
 using namespace AetheriaBondsTest;
@@ -99,7 +100,7 @@ bool FAetheriaBondsChosenTest::RunTest(const FString& Parameters)
 	int32 Opening = 0;
 	for (const FS_CouncilOption* Option : Options)
 	{
-		Opening += Option->SetFlags.Contains(Active) ? 1 : 0;
+		Opening += Option->SetFlags.Contains(Active()) ? 1 : 0;
 	}
 	TestEqual(TEXT("The Trusting talk has one option that opens the bond"), Opening, 1);
 	TestTrue(TEXT("...and it is never the only option"), Options.Num() >= 2);
@@ -117,16 +118,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaBondsEndTest, "Aetheria.Bonds.EndIsAlw
 bool FAetheriaBondsEndTest::RunTest(const FString& Parameters)
 {
 	UAetheriaGameInstance* GI = Campaign(-50);
-	GI->StoryFlags.Add(Active);
+	GI->StoryFlags.Add(Active());
 	TestEqual(TEXT("Active"), GI->RomanceState(E_Speaker::TalaVane), FName(TEXT("Active")));
 	TestTrue(TEXT("Ending is offered even when estranged"), GI->AvailableCrewTalks(E_Speaker::TalaVane).Contains(TEXT("TalaEnd")));
 
 	bool bEnds = false;
 	for (const FS_CouncilOption* Option : TalkOptions(GI, TEXT("TalaEnd")))
 	{
-		if (Option->SetFlags.Contains(Ended))
+		if (Option->SetFlags.Contains(Ended()))
 		{
-			bEnds = Option->ClearFlags.Contains(Active);
+			bEnds = Option->ClearFlags.Contains(Active());
 			for (const TPair<E_Speaker, int32>& Delta : Option->LoyaltyDeltas)
 			{
 				TestTrue(TEXT("Ending costs no loyalty"), Delta.Value >= 0);
@@ -135,8 +136,8 @@ bool FAetheriaBondsEndTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("One option ends the bond"), bEnds);
 
-	GI->StoryFlags.Remove(Active);
-	GI->StoryFlags.Add(Ended);
+	GI->StoryFlags.Remove(Active());
+	GI->StoryFlags.Add(Ended());
 	TestEqual(TEXT("Ended"), GI->RomanceState(E_Speaker::TalaVane), FName(TEXT("Ended")));
 	TestFalse(TEXT("No end talk once ended"), GI->AvailableCrewTalks(E_Speaker::TalaVane).Contains(TEXT("TalaEnd")));
 	return true;
@@ -148,7 +149,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaBondsDropTest, "Aetheria.Bonds.DropKee
 bool FAetheriaBondsDropTest::RunTest(const FString& Parameters)
 {
 	UAetheriaGameInstance* GI = Campaign(10);
-	GI->StoryFlags.Add(Active);
+	GI->StoryFlags.Add(Active());
 	TestEqual(TEXT("Loyalty falling does not end a bond"), GI->RomanceState(E_Speaker::TalaVane), FName(TEXT("Active")));
 	TestFalse(TEXT("...but no bond-opening talk is offered below Trusting"), GI->AvailableCrewTalks(E_Speaker::TalaVane).Contains(TEXT("TalaTrusting")));
 	return true;

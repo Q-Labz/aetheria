@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCommandController.h"
+#include "AetheriaCrewRoster.h"
 #include "AetheriaStarChartHolo.h"
 #include "AetheriaSurfaceOffer.h"
 #include "AetheriaBridgeDirector.h"
@@ -883,5 +884,30 @@ void AAetheriaCommandController::ReturnFromSurface()
 
 // ---- Crew bonds (stubs) ----
 
-void AAetheriaCommandController::ShowCrewRoster() {}
-void AAetheriaCommandController::OpenCrewTalk(FName Talk) {}
+void AAetheriaCommandController::ShowCrewRoster()
+{
+	UWidgetLayoutLibrary::RemoveAllWidgets(this);
+	if (UAetheriaCrewRoster* Roster = CreateWidget<UAetheriaCrewRoster>(this, UAetheriaCrewRoster::StaticClass()))
+	{
+		Roster->AddToViewport();
+		Roster->Setup();
+		FocusWidget(Roster);
+	}
+}
+
+void AAetheriaCommandController::OpenCrewTalk(FName Talk)
+{
+	const UDataTable* Talks = GI ? GI->GetCrewTalks() : nullptr;
+	const FS_CrewTalk* Row = Talks ? Talks->FindRow<FS_CrewTalk>(Talk, TEXT("OpenCrewTalk"), false) : nullptr;
+	if (!Row || !GI->AvailableCrewTalks(Row->Officer).Contains(Talk))
+	{
+		ShowStarMap();
+		return;
+	}
+	if (Row->bAlwaysAvailable)
+	{
+		// held again whenever its flags hold (ending a bond is always possible)
+		GI->StoryFlags.Remove(FName(*(TEXT("Council_") + Row->Council.ToString())));
+	}
+	ShowDataCouncil(Row->Council); // after the outcome the node flow ends on the star map
+}

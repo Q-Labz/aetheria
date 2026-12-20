@@ -77,6 +77,8 @@ void AAetheriaStarChartHolo::ClearChart()
 {
 	for (auto& Pair : Nodes) { if (Pair.Value) { Pair.Value->DestroyComponent(); } }
 	for (auto& Pair : Labels) { if (Pair.Value) { Pair.Value->DestroyComponent(); } }
+	for (auto& Pair : Markers) { if (Pair.Value) { Pair.Value->DestroyComponent(); } }
+	Markers.Reset();
 	for (UStaticMeshComponent* Beam : Beams) { if (Beam) { Beam->DestroyComponent(); } }
 	if (CurrentRing) { CurrentRing->DestroyComponent(); }
 	if (SelectRing) { SelectRing->DestroyComponent(); }
@@ -244,6 +246,8 @@ void AAetheriaStarChartHolo::BuildFrom(const UAetheriaGameInstance* Campaign)
 		SelectRingMID = UMaterialInstanceDynamic::Create(Ring, this);
 		SelectRing->SetMaterial(0, SelectRingMID);
 	}
+
+	RefreshMarkers(Campaign);
 
 	if (!AmbientFX.IsNull() && GetWorld() && GetWorld()->IsGameWorld())
 	{
@@ -526,5 +530,42 @@ void AAetheriaStarChartHolo::Tick(float DeltaSeconds)
 
 // ---- Landing markers (stubs) ----
 
-void AAetheriaStarChartHolo::RefreshMarkers(const UAetheriaGameInstance* Campaign) {}
-bool AAetheriaStarChartHolo::HasMarker(FName NodeID) const { return false; }
+void AAetheriaStarChartHolo::RefreshMarkers(const UAetheriaGameInstance* Campaign)
+{
+	using namespace AetheriaHolo;
+	for (auto& Pair : Markers) { if (Pair.Value) { Pair.Value->DestroyComponent(); } }
+	Markers.Reset();
+	if (!Campaign)
+	{
+		return;
+	}
+	UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	UMaterialInterface* Look = LoadOr(NeutralMaterial, TEXT("/Game/Aetheria/Materials/Holo/MI_Holo_Cyan.MI_Holo_Cyan"));
+	for (const TPair<FName, TObjectPtr<UStaticMeshComponent>>& Pair : Nodes)
+	{
+		if (!Pair.Value || Campaign->LandingAvailable(Pair.Key).IsNone())
+		{
+			continue;
+		}
+		// a small inverted chevron over the star: a landing is on offer there
+		UStaticMeshComponent* Marker = NewObject<UStaticMeshComponent>(this);
+		Marker->SetupAttachment(Pair.Value);
+		Marker->SetStaticMesh(Cone);
+		Marker->SetRelativeLocation(FVector(0.0f, 0.0f, 120.0f));
+		Marker->SetRelativeRotation(FRotator(180.0f, 0.0f, 0.0f));
+		Marker->SetRelativeScale3D(FVector(0.45f, 0.45f, 0.35f));
+		Marker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Marker->CastShadow = false;
+		if (Look)
+		{
+			Marker->SetMaterial(0, Look);
+		}
+		Marker->RegisterComponent();
+		Markers.Add(Pair.Key, Marker);
+	}
+}
+
+bool AAetheriaStarChartHolo::HasMarker(FName NodeID) const
+{
+	return Markers.Contains(NodeID);
+}

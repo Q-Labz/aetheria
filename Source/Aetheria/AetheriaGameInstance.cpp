@@ -822,12 +822,84 @@ void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission)
 
 // ---- Crew bonds and side quests (stubs: filled in by the crew bonds plan) ----
 
-FName UAetheriaGameInstance::LandingAvailable(FName Node) const { return NAME_None; }
-UDataTable* UAetheriaGameInstance::GetCrewProfiles() const { return nullptr; }
-UDataTable* UAetheriaGameInstance::GetCrewTalks() const { return nullptr; }
-const FS_CrewProfile* UAetheriaGameInstance::GetCrewProfile(E_Speaker Officer) const { return nullptr; }
-TArray<FName> UAetheriaGameInstance::AvailableCrewTalks(E_Speaker Officer) const { return {}; }
-FName UAetheriaGameInstance::RomanceState(E_Speaker Officer) const { return NAME_None; }
+namespace AetheriaBonds
+{
+	UDataTable* LoadData(const TSoftObjectPtr<UDataTable>& Ptr, const TCHAR* Name)
+	{
+		if (!Ptr.IsNull())
+		{
+			return Ptr.LoadSynchronous();
+		}
+		const FString Package = FString::Printf(TEXT("/Game/Aetheria/Data/%s"), Name);
+		return FPackageName::DoesPackageExist(Package) ? LoadObject<UDataTable>(nullptr, *FString::Printf(TEXT("%s.%s"), *Package, Name)) : nullptr;
+	}
+}
+
+FName UAetheriaGameInstance::LandingAvailable(FName Node) const
+{
+	const UDataTable* Events = GetNodeEvents();
+	const FS_NodeEvent* Event = Events && !Node.IsNone() ? Events->FindRow<FS_NodeEvent>(Node, TEXT("LandingAvailable"), false) : nullptr;
+	if (!Event || Event->SurfaceMission.IsNone() || !GetSurfaceMission(Event->SurfaceMission))
+	{
+		return NAME_None;
+	}
+	return ShouldOfferSurface(Event->SurfaceMission) ? Event->SurfaceMission : NAME_None;
+}
+
+UDataTable* UAetheriaGameInstance::GetCrewProfiles() const { return AetheriaBonds::LoadData(CrewProfilesTable, TEXT("DT_CrewProfiles")); }
+UDataTable* UAetheriaGameInstance::GetCrewTalks() const { return AetheriaBonds::LoadData(CrewTalksTable, TEXT("DT_CrewTalks")); }
+
+const FS_CrewProfile* UAetheriaGameInstance::GetCrewProfile(E_Speaker Officer) const
+{
+	const UDataTable* Profiles = GetCrewProfiles();
+	return Profiles ? Profiles->FindRow<FS_CrewProfile>(FName(*OfficerKey(Officer)), TEXT("GetCrewProfile"), false) : nullptr;
+}
+
+TArray<FName> UAetheriaGameInstance::AvailableCrewTalks(E_Speaker Officer) const
+{
+	TArray<FName> Out;
+	const UDataTable* Talks = GetCrewTalks();
+	if (!Talks)
+	{
+		return Out;
+	}
+	for (const FName& Name : Talks->GetRowNames())
+	{
+		const FS_CrewTalk* Talk = Talks->FindRow<FS_CrewTalk>(Name, TEXT("AvailableCrewTalks"), false);
+		if (!Talk || Talk->Officer != Officer)
+		{
+			continue;
+		}
+		bool bOk = true;
+		for (const FName& Flag : Talk->RequiredFlags) { bOk &= HasFlag(Flag); }
+		for (const FName& Flag : Talk->ForbiddenFlags) { bOk &= !HasFlag(Flag); }
+		if (!Talk->bAlwaysAvailable)
+		{
+			// a talk is held once, and only when the officer trusts the Captain enough
+			bOk &= CrewLoyalty.FindRef(Officer) >= Talk->MinLoyalty;
+			bOk &= !StoryFlags.Contains(FName(*(TEXT("Council_") + Talk->Council.ToString())));
+		}
+		if (bOk)
+		{
+			Out.Add(Name);
+		}
+	}
+	return Out;
+}
+
+FName UAetheriaGameInstance::RomanceState(E_Speaker Officer) const
+{
+	const FString Key = OfficerKey(Officer);
+	if (StoryFlags.Contains(FName(*FString::Printf(TEXT("Romance_%s_Active"), *Key))))
+	{
+		return TEXT("Active");
+	}
+	if (StoryFlags.Contains(FName(*FString::Printf(TEXT("Romance_%s_Ended"), *Key))))
+	{
+		return TEXT("Ended");
+	}
+	return NAME_None;
+}
 FString UAetheriaGameInstance::OfficerKey(E_Speaker Officer)
 {
 	return StaticEnum<E_Speaker>()->GetNameStringByValue(static_cast<int64>(Officer));
