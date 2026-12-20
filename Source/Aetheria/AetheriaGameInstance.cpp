@@ -760,6 +760,12 @@ void UAetheriaGameInstance::ResetCampaign()
 
 const FS_SurfaceMission* UAetheriaGameInstance::GetSurfaceMission(FName Mission) const { return nullptr; }
 void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Route, const TArray<FName>& Log) {}
-void UAetheriaGameInstance::AddSurfaceLog(FName RecordID) {}
+void UAetheriaGameInstance::AddSurfaceLog(FName RecordID)
+{
+	if (!RecordID.IsNone())
+	{
+		SurfaceLog.AddUnique(RecordID);
+	}
+}
 bool UAetheriaGameInstance::ShouldOfferSurface(FName Mission) const { return false; }
 void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission) {}

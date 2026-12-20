@@ -2,5 +2,12 @@
 
 #include "AetheriaScanTargetComponent.h"
 
-bool UAetheriaScanTargetComponent::IsScanned() const { return false; }
-void UAetheriaScanTargetComponent::MarkScanned() {}
+bool UAetheriaScanTargetComponent::IsScanned() const
+{
+	return bScanned;
+}
+
+void UAetheriaScanTargetComponent::MarkScanned()
+{
+	bScanned = true;
+}
