@@ -16,6 +16,7 @@ class UWidgetComponent;
 class UAetheriaGameInstance;
 class AAetheriaBeamVFX;
 class UAetheriaShipBar;
+class UNiagaraSystem;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShipEvent, AAetheriaShipBase*, Ship);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnShipMessage, AAetheriaShipBase*, Ship, E_Speaker, Speaker, const FText&, Message);
@@ -149,6 +150,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visuals")
 	float BoltSpeed = 9000.0f;
 
+	/** Optional Niagara effect at the hit point when damage lands; none = no extra effect */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VFX")
+	TObjectPtr<UNiagaraSystem> HitFX;
+
+	/** Optional Niagara effect layered over the procedural explosion when the ship dies; none = flashes only */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VFX")
+	TObjectPtr<UNiagaraSystem> DeathFX;
+
+	/** Scale applied to HitFX / DeathFX, relative to the ship's collision radius / 100 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VFX", meta=(ClampMin="0.01"))
+	float VFXScale = 1.0f;
+
 	// ---- Events ----
 
 	UPROPERTY(BlueprintAssignable, Category="Ship")
@@ -222,6 +235,9 @@ protected:
 
 	/** Called after damage lands, before death is checked */
 	virtual void OnDamaged(float Amount) {}
+
+	/** Spawns an optional, pooled Niagara effect at Location sized to this ship; does nothing when System is none */
+	void SpawnShipFX(UNiagaraSystem* System, const FVector& Location) const;
 
 	/** False while the ship must hold still (the flagship charging its beam) */
 	virtual bool CanManeuver() const { return true; }
