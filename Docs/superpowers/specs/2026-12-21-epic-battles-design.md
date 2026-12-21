@@ -121,6 +121,21 @@ battle an arena that fits its star and writes the choice into the battle data.
   tests, and the phase-6 check (opens paused; Q + click while paused queues the beam; Space fires it).
 - Header changes batched so the editor restarts as few times as possible (the builder restarts it).
 
+## Calls made after the builder check (marked as the designer's calls)
+
+- **Waves and winning.** Waves are enemy-side only (the fleet's 214 ships are fixed; no late allied arrivals). A
+  battle is not won while a wave is still due: if the field is cleared early, the next wave arrives at once
+  rather than the player waiting. A wave's hull counts toward `WithdrawAtHullPct` only once it has arrived. A wave
+  may be the objective group; hold battles still end on their timer.
+- **The helm's guns.** The "lances" are the Dreadnought's existing main weapon. At the helm it stops firing on its
+  own and fires at the crosshair while left mouse is held, at its normal rate; point defence stays automatic. Back
+  in command view it fires on its own again. The helm is a different way to fight, not a stronger one.
+- **Choosing the arena.** A star carries its arena (a new `Arena` on the star-node data, checked by
+  `validate_star_chart`); a battle row's `Arena` overrides it when set; with neither, the Lantern Drift. So an
+  ambush is fought in the arena of the star where it springs, and fixed story battles can name theirs.
+- **Fab assets.** As agreed earlier in the project: free Fab assets are added and installed by the builder; paid
+  ones go to the player with their price first. Every arena must still look right with only the installed packs.
+
 ## Left to the builder
 
 Exact tuning numbers; which battles get waves and which arena; effect asset choices within the packs; the HUD
