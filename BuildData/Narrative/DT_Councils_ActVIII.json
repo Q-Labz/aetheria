@@ -1,7 +1,7 @@
 [
   {
     "Name": "Terms",
-    "Title": "COUNCIL OF COMMAND — TERMS",
+    "Title": "COUNCIL OF COMMAND \u2014 TERMS",
     "SituationSpeaker": "VexAI",
     "Situation": "Commander Vance has transmitted terms, Captain. I will read them in full. I do not recommend a reply. Surrender the Crystal Dreadnought at Tithe Anchorage, and every other vessel of the fleet goes free: the Phantom squadrons, the Corsairs, the Wayward. He gives us until the fleet reaches Grieve.",
     "Counsel": [
@@ -54,7 +54,7 @@
   },
   {
     "Name": "FairShares",
-    "Title": "COUNCIL OF COMMAND — FAIR SHARES",
+    "Title": "COUNCIL OF COMMAND \u2014 FAIR SHARES",
     "SituationSpeaker": "Cormaker",
     "Situation": "He sent it to my ship, not yours. I'm telling you because that's what fair looks like. Rustmarch, amnesty, and nobody ever calls us outcasts again. All I have to do is tell him where you are.",
     "Counsel": [
@@ -77,6 +77,13 @@
         "Advice": "They have been left to die before. Whatever you choose, do not make it feel like that again.",
         "BackgroundOverride": {},
         "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "WrenHollis",
+        "Advice": "He told you. That is worth more than the offer, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "Companion_WrenHollis_Aboard",
         "ForbiddenFlag": "None"
       },
       {
@@ -125,7 +132,7 @@
   },
   {
     "Name": "ChoirCalls",
-    "Title": "COUNCIL OF COMMAND — THE CHOIR CALLS",
+    "Title": "COUNCIL OF COMMAND \u2014 THE CHOIR CALLS",
     "SituationSpeaker": "VexAI",
     "Situation": "The Severant council will hear the Key-Bearer. Some of them want the Silence kept. Some want it ended. None of them have forgotten who answered the Beacon.",
     "Counsel": [
@@ -148,6 +155,13 @@
         "Advice": "Every Severant hull at Grieve is one less Phantom we lose.",
         "BackgroundOverride": {},
         "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "BrotherOstrin",
+        "Advice": "They will hear you, Captain. Some of them will also be listening for me.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "Companion_BrotherOstrin_Aboard",
         "ForbiddenFlag": "None"
       },
       {
@@ -228,7 +242,7 @@
   },
   {
     "Name": "Crucible",
-    "Title": "COUNCIL OF COMMAND — THE CRUCIBLE",
+    "Title": "COUNCIL OF COMMAND \u2014 THE CRUCIBLE",
     "SituationSpeaker": "JaxMercer",
     "Situation": "That crucible grows Silence like coral. Blow it and the grafts stop. Take it, and I can make the stuff work for us.",
     "Counsel": [
@@ -308,7 +322,7 @@
   },
   {
     "Name": "Approach",
-    "Title": "COUNCIL OF COMMAND — THE ANCHORAGE",
+    "Title": "COUNCIL OF COMMAND \u2014 THE ANCHORAGE",
     "SituationSpeaker": "VexAI",
     "Situation": "With the forge resolved, the Anchorage's guns can be engaged. Commander Vance's flagship, the Writ of Sector 7, is at the empty dock. We may lay siege with the fleet, or send Commander Cormaker's Boarding Pods for the prison block and the dock controls while the fleet holds the boarding lane.",
     "Counsel": [
@@ -356,7 +370,7 @@
   },
   {
     "Name": "TithePaid",
-    "Title": "COUNCIL OF COMMAND — THE TITHE PAID",
+    "Title": "COUNCIL OF COMMAND \u2014 THE TITHE PAID",
     "SituationSpeaker": "VexAI",
     "Situation": "Commander Vance is aboard, under guard. Six hundred Remnant crew have surrendered. The Anchorage is intact. Commander Vance requests to speak to the Captain before sentence. He states he has information concerning the Listener. I note I cannot verify the claim.",
     "Counsel": [
@@ -411,7 +425,7 @@
   },
   {
     "Name": "Sentence",
-    "Title": "COUNCIL OF COMMAND — SENTENCE",
+    "Title": "COUNCIL OF COMMAND \u2014 SENTENCE",
     "SituationSpeaker": "VexAI",
     "Situation": "Commander Vance's logs are copied and sealed. The sentence remains the Captain's.",
     "Counsel": [

@@ -8,6 +8,7 @@ import os
 SPEAKERS = frozenset({
     "Narrator", "Captain", "TalaVane", "JaxMercer", "ArisThorne", "NixNull", "VexAI",
     "Lyra", "Cormaker", "CoreArchitect", "CommanderVance", "WardenKesh", "ExarchIthane",
+    "WrenHollis", "BrotherOstrin",
 })
 BACKGROUNDS = ("SynodEnvoy", "GuildEngineer", "CoalitionVanguard", "OutcastCorsair")
 
@@ -31,7 +32,9 @@ GAMEPLAY_FLAG_PREFIXES = ("Visited_", "Council_", "Won_", "Anchor_", "Ordered_")
 LEANINGS = ("Custodian", "Dominion", "Undetermined")
 LOYALTY_BANDS = ("Devoted", "Trusting", "Steady", "Strained", "Estranged")
 STANDING_BANDS = ("Hostile", "Wary", "Trusted")
-LOYALTY_OFFICERS = ("TalaVane", "JaxMercer", "ArisThorne", "NixNull", "Lyra", "Cormaker")
+# Companions recruited from rescues [NEW]: aboard only once the Captain takes them aboard (Companion_<Key>_Aboard)
+COMPANIONS = ("WrenHollis", "BrotherOstrin")
+LOYALTY_OFFICERS = ("TalaVane", "JaxMercer", "ArisThorne", "NixNull", "Lyra", "Cormaker") + COMPANIONS
 
 # Act VII option tables (DT_Council_<Name>), one per council in DT_Councils
 ACT_VII_COUNCILS = ("Lifeline", "Kesh", "KeshCure", "AshChoir", "Salvage", "Echo", "Canopy",
@@ -64,15 +67,22 @@ ACT_X_ENDINGS = ("Envoy", "Chorus", "Accord", "Door", "Wall")
 # Crew bonds: private talks, held as councils (DT_Councils_Bonds.json; DT_CrewTalks says who and when)
 BOND_TALKS = tuple(f"{officer}{kind}" for officer in ("Tala", "Jax") for kind in ("Steady", "Trusting", "Private", "End")) + \
     tuple(f"{officer}{kind}" for officer in ("Thorne", "Nix", "Lyra", "Cormaker") for kind in ("Steady", "Trusting"))
+BOND_TALKS = BOND_TALKS + tuple(f"Wren{kind}" for kind in ("Steady", "Trusting", "Private", "End")) + \
+    tuple(f"Ostrin{kind}" for kind in ("Steady", "Trusting"))
 BOND_COUNCILS = tuple(f"Talk_{talk}" for talk in BOND_TALKS)
 SIDE_QUESTS = ("AshfallConvoy", "GlassSeaYard")
+# Rescues: distress-call templates rolled at quiet stars; personal missions come in the same way once unlocked
+RESCUES = ("RescueCrashSite", "RescueOutpost", "RescueDerelict")
+PERSONAL_MISSIONS = ("WrenPersonal", "OstrinPersonal")
+RESCUE_COUNCILS = tuple(f"Survivors_{name[len('Rescue'):]}" for name in RESCUES)
 
-DATA_COUNCILS = ACT_VII_COUNCILS + ACT_VIII_COUNCILS + ACT_IX_COUNCILS + ACT_X_COUNCILS + BOND_COUNCILS
+DATA_COUNCILS = ACT_VII_COUNCILS + ACT_VIII_COUNCILS + ACT_IX_COUNCILS + ACT_X_COUNCILS + BOND_COUNCILS + RESCUE_COUNCILS
 
 # Extra source files merged into a table on load
 TABLE_EXTRA_SOURCES = {"DT_Sequences": ("DT_Sequences_ActVII", "DT_Sequences_ActVIII", "DT_Sequences_ActIX",
-                                        "DT_Sequences_ActX"),
-                       "DT_Councils": ("DT_Councils_ActVIII", "DT_Councils_ActIX", "DT_Councils_ActX", "DT_Councils_Bonds"),
+                                        "DT_Sequences_ActX", "DT_Sequences_Rescue"),
+                       "DT_Councils": ("DT_Councils_ActVIII", "DT_Councils_ActIX", "DT_Councils_ActX", "DT_Councils_Bonds",
+                                       "DT_Councils_Rescue"),
                        "DT_Battles": ("DT_Battles_ActVIII", "DT_Battles_ActIX", "DT_Battles_ActX")}
 
 # Tables imported from CSV (BuildData/<path>) instead of JSON
@@ -105,7 +115,7 @@ TABLES = {
     "DT_NodeEvents_ActVIII": ("S_NodeEvent", ACT_VIII_NODES),
     "DT_NodeEvents_ActIX": ("S_NodeEvent", ACT_IX_NODES),
     "DT_NodeEvents_ActX": ("S_NodeEvent", ACT_X_NODES),
-    "DT_SurfaceMissions": ("S_SurfaceMission", ("VaultOfRecords",) + SIDE_QUESTS),
+    "DT_SurfaceMissions": ("S_SurfaceMission", ("VaultOfRecords",) + SIDE_QUESTS + RESCUES + PERSONAL_MISSIONS),
     "DT_CrewProfiles": ("S_CrewProfile", LOYALTY_OFFICERS),
     "DT_CrewTalks": ("S_CrewTalk", BOND_TALKS),
     "DT_Battles": ("S_Battle", ("E1", "E2", "E3", "E4_Defend", "E4_DefendAllied", "E4_Assault", "E4_Vance", "Ambush")
@@ -250,6 +260,35 @@ def validate(data):
                     if sequence not in sequences:
                         problems.append(f"{where}: aftermath '{sequence}' is not in DT_Sequences.")
     problems.extend(_validate_bonds(data, councils, set_flags))
+    problems.extend(_validate_rescues(data, councils))
+    return problems
+
+
+def _validate_rescues(data, councils):
+    """Rescues: the Captain decides each survivor's fate; companions are aboard only by that choice."""
+    problems = []
+    for row in data.get("DT_SurfaceMissions", []):
+        if not row.get("bRescue"):
+            continue
+        where = f"DT_SurfaceMissions.{row.get('Name')}"
+        council = row.get("SurvivorCouncil", "None")
+        if council not in councils:
+            problems.append(f"{where}: survivor council '{council}' is not in DT_Councils.")
+            continue
+        options = data.get(f"DT_Council_{council}", [])
+        if len(options) < 2:
+            problems.append(f"{where}: the survivor council needs at least two choices; the Captain decides.")
+        survivor = row.get("Survivor", "Narrator")
+        if survivor != "Narrator":
+            if survivor not in COMPANIONS:
+                problems.append(f"{where}: survivor '{survivor}' is not a companion.")
+            sets = [f for o in options for f in o.get("SetFlags", [])]
+            for flag in (f"Companion_{survivor}_Aboard", f"Companion_{survivor}_Left"):
+                if flag not in sets:
+                    problems.append(f"{where}: the survivor council has no choice setting {flag}.")
+    for talk in data.get("DT_CrewTalks", []):
+        if talk.get("Officer") in COMPANIONS and f"Companion_{talk['Officer']}_Aboard" not in talk.get("RequiredFlags", []):
+            problems.append(f"DT_CrewTalks.{talk.get('Name')}: a companion's talk needs Companion_{talk['Officer']}_Aboard.")
     return problems
 
 

@@ -46,5 +46,21 @@
     "Profile": "Commands the twelve Corsair ships and four hundred and fifty outcasts. Wants a home for them.",
     "bRomanceable": false,
     "RomanceNote": "The Corsairs are Cormaker's family; there is no room aboard for another."
+  },
+  {
+    "Name": "WrenHollis",
+    "Officer": "WrenHollis",
+    "Role": "Pilot, refuge flight",
+    "Profile": "Warden Kesh's people. Thrown clear when her tender's escort broke up; dry, exact, and owes the Warden her life.",
+    "bRomanceable": true,
+    "RomanceNote": "Open to a bond the Captain chooses. In the cockpit she answers to no one but the Captain."
+  },
+  {
+    "Name": "BrotherOstrin",
+    "Officer": "BrotherOstrin",
+    "Role": "Singer, once of the Ninth Choir",
+    "Profile": "A Severant singer cast out for refusing the Silence. Scholarly and grave; reads the old songs and older records.",
+    "bRomanceable": false,
+    "RomanceNote": "Bound by his Choir vow of celibacy, which he keeps though the Choir cast him out."
   }
 ]
