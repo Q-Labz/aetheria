@@ -3,6 +3,7 @@
 Leap rules mirror BP_AetheriaGameInstance (SLICE_SPEC §4). Rows are plain dicts keyed by the
 DataTable column names plus "Name" for the row name.
 """
+import re
 from dataclasses import dataclass, field
 
 from aetheria_tools.narrative_core import BACKGROUNDS
@@ -15,11 +16,12 @@ POST_RUPTURE_INSTABILITY = 60.0
 CHARTED_MULTIPLIER = 0.5
 STRAIN_MULTIPLIER = 1.25
 GUILD_MULTIPLIER = 0.9
+ARENA_PATTERN = re.compile(r"^/Game/Aetheria/Maps/(L_Combat_\w+)\.(L_Combat_\w+)$")
 
 
 @dataclass
 class Chart:
-    nodes: dict          # NodeID -> {"Encounter": str, "HazardSurcharge": float}
+    nodes: dict          # NodeID -> {"Encounter": str, "HazardSurcharge": float, "Arena": str}
     routes: dict         # route name -> {"FromNode", "ToNode", "BaseCost"}
     problems: list = field(default_factory=list)  # parse problems found while building
 
@@ -48,7 +50,10 @@ def build_chart(node_rows, route_rows):
         hazard = _number(row.get("HazardSurcharge", 0), f"Node '{node_id}' HazardSurcharge", problems)
         if hazard < 0:
             problems.append(f"Node '{node_id}': HazardSurcharge must not be negative.")
-        nodes[node_id] = {"Encounter": encounter, "HazardSurcharge": max(hazard, 0.0)}
+        arena = str(row.get("Arena") or "").strip()
+        if arena == "None":
+            arena = ""
+        nodes[node_id] = {"Encounter": encounter, "HazardSurcharge": max(hazard, 0.0), "Arena": arena}
 
     routes = {}
     for row in route_rows:
@@ -59,9 +64,21 @@ def build_chart(node_rows, route_rows):
     return Chart(nodes, routes, problems)
 
 
-def validate(chart, start_node):
-    """Returns human-readable problems with the chart. Empty means valid."""
+def validate(chart, start_node, arenas=None):
+    """Returns human-readable problems with the chart. Empty means valid.
+
+    arenas: the combat levels that exist, as /Game/... object paths; when given, every node's Arena must be one.
+    """
     problems = list(chart.problems)
+    for node_id, node in chart.nodes.items():
+        arena = node.get("Arena", "")
+        if not arena:
+            continue
+        m = ARENA_PATTERN.match(arena)
+        if not m or m.group(1) != m.group(2):
+            problems.append(f"Node '{node_id}': Arena '{arena}' is not a combat level (/Game/Aetheria/Maps/L_Combat_*).")
+        elif arenas is not None and arena not in arenas:
+            problems.append(f"Node '{node_id}': Arena '{arena}' does not exist.")
     if start_node not in chart.nodes:
         problems.append(f"Start node '{start_node}' does not exist.")
 

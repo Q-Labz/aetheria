@@ -1085,7 +1085,51 @@ TArray<E_Speaker> UAetheriaGameInstance::CompanionsAboard() const
 bool UAetheriaGameInstance::IsCompanion(E_Speaker Who) { return Who == E_Speaker::WrenHollis || Who == E_Speaker::BrotherOstrin; }
 
 // ---- Epic battles (stubs until Task 5/6) ----
-TSoftObjectPtr<UWorld> UAetheriaGameInstance::ResolveArena(FName Battle, FName Node) const { return TSoftObjectPtr<UWorld>(); }
+TSoftObjectPtr<UWorld> UAetheriaGameInstance::ResolveArena(FName Battle, FName Node) const
+{
+	static const FSoftObjectPath LanternDrift(TEXT("/Game/Aetheria/Maps/L_Combat_LanternDrift.L_Combat_LanternDrift"));
+
+	// a level that is not in the project falls through to the next choice
+	auto Usable = [](const FSoftObjectPath& Path)
+	{
+		return Path.IsValid() && FPackageName::DoesPackageExist(Path.GetLongPackageName());
+	};
+	auto Override = [this](const FString& Key) -> FSoftObjectPath
+	{
+		const FString* Found = ArenaOverridesForTest.Find(Key);
+		return Found ? FSoftObjectPath(*Found) : FSoftObjectPath();
+	};
+
+	// the battle's own arena (a fixed story battle), else the star's, else the Lantern Drift
+	FSoftObjectPath ByBattle = Override(TEXT("Battle:") + Battle.ToString());
+	if (!ByBattle.IsValid() && !Battle.IsNone())
+	{
+		const UDataTable* Battles = BattlesTable.LoadSynchronous();
+		if (const FS_Battle* Row = Battles ? Battles->FindRow<FS_Battle>(Battle, TEXT("ResolveArena"), false) : nullptr)
+		{
+			ByBattle = Row->Arena.ToSoftObjectPath();
+		}
+	}
+	if (Usable(ByBattle))
+	{
+		return TSoftObjectPtr<UWorld>(ByBattle);
+	}
+
+	FSoftObjectPath ByStar = Override(TEXT("Node:") + Node.ToString());
+	if (!ByStar.IsValid() && !Node.IsNone())
+	{
+		const UDataTable* Stars = GetStarNodes();
+		if (const FS_StarNode* Row = Stars ? Stars->FindRow<FS_StarNode>(Node, TEXT("ResolveArena"), false) : nullptr)
+		{
+			ByStar = Row->Arena.ToSoftObjectPath();
+		}
+	}
+	if (Usable(ByStar))
+	{
+		return TSoftObjectPtr<UWorld>(ByStar);
+	}
+	return TSoftObjectPtr<UWorld>(LanternDrift);
+}
 bool UAetheriaGameInstance::CinematicCamerasEnabled() const
 {
 	const UAetheriaSettingsSave* S = GetSettings();

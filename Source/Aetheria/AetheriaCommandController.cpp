@@ -266,7 +266,7 @@ void AAetheriaCommandController::OnSequenceDone()
 		{
 			GI->NextScreen = PostCombat;
 		}
-		UGameplayStatics::OpenLevelBySoftObjectPtr(this, CombatLevel);
+		UGameplayStatics::OpenLevelBySoftObjectPtr(this, GI ? GI->ResolveArena(GI->PendingBattle, GI->CurrentNode) : CombatLevel);
 	}
 	else if (After == AfterCombat)
 	{
@@ -595,7 +595,8 @@ void AAetheriaCommandController::StartBattle(FName Battle)
 		GI->PendingBattle = Battle;
 		GI->NextScreen = AetheriaFlow::PostCombat;
 	}
-	UGameplayStatics::OpenLevelBySoftObjectPtr(this, CombatLevel);
+	// the battlefield: the battle's own, else the star's, else the Lantern Drift
+	UGameplayStatics::OpenLevelBySoftObjectPtr(this, GI ? GI->ResolveArena(Battle, GI->CurrentNode) : CombatLevel);
 }
 
 void AAetheriaCommandController::AfterDataBattle()
