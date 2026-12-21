@@ -4,6 +4,8 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "AetheriaArchiveSentry.h"
+#include "AetheriaCompanionAIController.h"
 #include "AetheriaCompanionCharacter.h"
 #include "AetheriaGameInstance.h"
 #include "AetheriaHealthComponent.h"
@@ -135,6 +137,15 @@ bool FAetheriaRescueOneOpenTest::RunTest(const FString& Parameters)
 	GI->CloseRescue();
 	TestTrue(TEXT("Closed"), GI->OpenRescue.IsNone() && GI->OpenRescueNode.IsNone());
 	TestTrue(TEXT("Its landing is gone"), GI->LandingAvailable(QuietStars[0]).IsNone());
+
+	// the unnamed outpost can come again after it was flown: the new call is a new rescue, not the old one finished
+	GI->StoryFlags.Add(TEXT("Companion_WrenHollis_Left"));
+	GI->StoryFlags.Add(TEXT("Companion_BrotherOstrin_Left"));
+	GI->StoryFlags.Add(TEXT("SurfaceDone_RescueOutpost"));
+	const FName Again = GI->RollDistressCall(QuietStars[0]);
+	TestEqual(TEXT("The outpost calls again"), Again, FName(TEXT("RescueOutpost")));
+	TestFalse(TEXT("Not already done"), GI->StoryFlags.Contains(TEXT("SurfaceDone_RescueOutpost")));
+	TestTrue(TEXT("Its landing is offered"), GI->ShouldOfferSurface(Again));
 	return true;
 }
 
@@ -179,6 +190,15 @@ bool FAetheriaRescueTakeAboardTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Her talks open once aboard"), GI->AvailableCrewTalks(E_Speaker::WrenHollis).Num() > 0);
 	TestTrue(TEXT("Ostrin's do not"), GI->AvailableCrewTalks(E_Speaker::BrotherOstrin).Num() == 0);
 	TestTrue(TEXT("Canon crew are not companions"), !UAetheriaGameInstance::IsCompanion(E_Speaker::TalaVane));
+
+	// a landing flown together builds the bond, so the Trusting talk (60) is within reach from the start (30)
+	const int32 Before = GI->CrewLoyalty.FindRef(E_Speaker::WrenHollis);
+	GI->Squadmate = TEXT("WrenHollis");
+	GI->ApplySurfaceResult(TEXT("RescueOutpost"), E_SurfaceRoute::Fought, {});
+	TestEqual(TEXT("A landing together builds loyalty"), GI->CrewLoyalty.FindRef(E_Speaker::WrenHollis), Before + 10);
+	GI->Squadmate = NAME_None;
+	GI->ApplySurfaceResult(TEXT("RescueOutpost"), E_SurfaceRoute::Quiet, {});
+	TestEqual(TEXT("Not without her"), GI->CrewLoyalty.FindRef(E_Speaker::WrenHollis), Before + 10);
 	return true;
 }
 
@@ -208,6 +228,28 @@ bool FAetheriaSquadNeverBlocksTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Back on her feet"), Wren->IsDowned());
 	TestTrue(TEXT("At full health"), Wren->Health->GetHealth() >= Wren->Health->MaxHealth - KINDA_SMALL_NUMBER);
 	TestTrue(TEXT("Can fire again"), Wren->CanFire());
+
+	// restored by a checkpoint respawn, she is on her feet at once, not after the recovery wait
+	Wren->Health->ApplyDamage(1000.0f);
+	Wren->Health->Restore();
+	Wren->Tick(0.01f);
+	TestFalse(TEXT("Up with the Captain"), Wren->IsDowned());
+
+	// the squadmate holds fire on sentries that have not seen the Captain: slipping past stays the player's call
+	AAetheriaCompanionAIController* AI = Cast<AAetheriaCompanionAIController>(Wren->GetController());
+	if (!AI)
+	{
+		AI = TestWorld.World->SpawnActor<AAetheriaCompanionAIController>();
+		AI->Possess(Wren);
+	}
+	AAetheriaArchiveSentry* Patrol = TestWorld.World->SpawnActor<AAetheriaArchiveSentry>(FVector(800.0f, 0.0f, 100.0f), FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("Controller"), AI) && TestNotNull(TEXT("Sentry"), Patrol))
+	{
+		TestNull(TEXT("Unseen patrol is left alone"), AI->FindTarget());
+		Patrol->bHasSeenCaptain = true;
+		TestEqual(TEXT("Once it has seen the Captain it is fair game"), AI->FindTarget(), Patrol);
+		Patrol->Destroy();
+	}
 
 	// a downed squadmate never blocks completing the mission
 	AAetheriaMissionDirector* Director = TestWorld.World->SpawnActor<AAetheriaMissionDirector>();

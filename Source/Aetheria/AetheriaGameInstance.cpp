@@ -786,6 +786,8 @@ namespace AetheriaSurfaceFlags
 		return FromRow.IsNone() ? FName(*(Mission.ToString() + Suffix)) : FromRow;
 	}
 	FName Done(FName Mission) { return FName(*(TEXT("SurfaceDone_") + Mission.ToString())); }
+	/** Loyalty a companion gains for each landing flown as the Captain's squadmate */
+	constexpr int32 SquadmateBond = 10;
 	FName Declined(FName Mission) { return FName(*(TEXT("SurfaceDeclined_") + Mission.ToString())); }
 }
 
@@ -803,6 +805,14 @@ void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Rou
 		StoryFlags.Add(Pick(Row ? Row->QuietFlag : NAME_None, Mission, TEXT("RouteQuiet")));
 	}
 	StoryFlags.Add(Done(Mission));
+	// a companion who came down as squadmate grows closer for it: the way to their Trusting talk
+	for (E_Speaker Companion : CompanionsAboard())
+	{
+		if (!Squadmate.IsNone() && FName(*OfficerKey(Companion)) == Squadmate)
+		{
+			ModifyLoyalty(Companion, AetheriaSurfaceFlags::SquadmateBond);
+		}
+	}
 	for (const FName& Record : Log)
 	{
 		AddSurfaceLog(Record);
@@ -1020,6 +1030,9 @@ FName UAetheriaGameInstance::RollDistressCall(FName Node)
 	}
 	OpenRescue = Rescues[Stream.RandRange(0, Rescues.Num() - 1)];
 	OpenRescueNode = Node;
+	// a repeatable rescue (the unnamed outpost) flown before is a new call, not the old one finished: a save
+	// made at its offer must resume at the offer, not at the last run's debrief
+	StoryFlags.Remove(AetheriaSurfaceFlags::Done(OpenRescue));
 	return OpenRescue;
 }
 

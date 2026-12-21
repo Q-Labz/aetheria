@@ -26,7 +26,8 @@ AAetheriaArchiveSentry* AAetheriaCompanionAIController::FindTarget() const
 	for (TActorIterator<AAetheriaArchiveSentry> It(World); It; ++It)
 	{
 		AAetheriaArchiveSentry* Sentry = *It;
-		if (!Sentry || Sentry->bDormant || Sentry->IsDead())
+		// only sentries that have seen the Captain: slipping past a patrol stays the player's call
+		if (!Sentry || Sentry->bDormant || Sentry->IsDead() || !Sentry->bHasSeenCaptain)
 		{
 			continue;
 		}

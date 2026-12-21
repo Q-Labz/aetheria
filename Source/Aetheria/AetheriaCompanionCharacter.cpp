@@ -62,6 +62,12 @@ void AAetheriaCompanionCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	SinceFired += DeltaSeconds;
+	if (bDowned && Health && !Health->IsDown())
+	{
+		// restored from outside (a checkpoint respawn with the Captain): up at once
+		bDowned = false;
+		DownedFor = 0.0f;
+	}
 	if (bDowned)
 	{
 		DownedFor += DeltaSeconds;
