@@ -1,7 +1,7 @@
 [
   {
     "Name": "Lifeline",
-    "Title": "COUNCIL OF COMMAND — THE LIFELINE",
+    "Title": "COUNCIL OF COMMAND \u2014 THE LIFELINE",
     "SituationSpeaker": "VexAI",
     "Situation": "Captain. Dr. Thorne reports the Severant glyphs reference a disease, and that the only plausible treatment lies in Vault Alpha. Outpost One can ship to us. The question is the route. The Architect offers the Arch Conduit. Lyra proposes a lane of her own weaving. I note the Conduit is faster, and that it is not ours.",
     "Counsel": [
@@ -56,7 +56,7 @@
   },
   {
     "Name": "Kesh",
-    "Title": "COUNCIL OF COMMAND — THE QUIET DAUGHTER",
+    "Title": "COUNCIL OF COMMAND \u2014 THE QUIET DAUGHTER",
     "SituationSpeaker": "VexAI",
     "Situation": "Two transmissions. Exarch Sol Ithane demands we silence the Beacon and surrender the Key-Bearer to Severant judgment. Warden Kesh asks for help with the Silence, and offers passage to the Archive in return. Dr. Thorne confirms the cure is viable. The Exarch's fleet outnumbers ours in this system, Captain.",
     "Counsel": [
@@ -121,6 +121,13 @@
         "Advice": "You will want to know who built the Silence into them. Not yet.",
         "BackgroundOverride": {},
         "RequiredFlag": "ArchitectSilent",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "WrenHollis",
+        "Advice": "The Warden kept my people alive when no one else would. I am not impartial, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "Companion_WrenHollis_Aboard",
         "ForbiddenFlag": "None"
       },
       {
@@ -190,6 +197,13 @@
         "ForbiddenFlag": "None"
       },
       {
+        "Officer": "BrotherOstrin",
+        "Advice": "That harmonic is a Choir weave, Captain. Lyra can hold it. I can help her hold it.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "Companion_BrotherOstrin_Aboard",
+        "ForbiddenFlag": "None"
+      },
+      {
         "Officer": "VexAI",
         "Advice": "The decision is yours.",
         "BackgroundOverride": {},
@@ -226,6 +240,13 @@
         "Advice": "The Severants will hear what we do here.",
         "BackgroundOverride": {},
         "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "WrenHollis",
+        "Advice": "The refuge has nothing either, Captain. Whatever you decide, decide it fairly.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "Companion_WrenHollis_Aboard",
         "ForbiddenFlag": "None"
       },
       {
@@ -411,7 +432,7 @@
   },
   {
     "Name": "Records",
-    "Title": "COUNCIL OF COMMAND — THE VAULT OF RECORDS",
+    "Title": "COUNCIL OF COMMAND \u2014 THE VAULT OF RECORDS",
     "SituationSpeaker": "VexAI",
     "Situation": "The Vault is open. It holds the full record of the Severance. The Architect requests to absorb the record directly, to recover what it calls 'the part of me that was left here.' The Exarch's fleet is moving on the Vault. Commander Vance's fleet is with it.",
     "Counsel": [
@@ -444,6 +465,13 @@
         "ForbiddenFlag": "ArchitectSilent"
       },
       {
+        "Officer": "BrotherOstrin",
+        "Advice": "The Choir hid half of this record from itself, Captain. Read it before anyone absorbs it.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "Companion_BrotherOstrin_Aboard",
+        "ForbiddenFlag": "None"
+      },
+      {
         "Officer": "VexAI",
         "Advice": "The decision is yours.",
         "BackgroundOverride": {},
@@ -459,7 +487,7 @@
   },
   {
     "Name": "ArchiveFate",
-    "Title": "COUNCIL OF COMMAND — THE ARCHIVE'S FATE",
+    "Title": "COUNCIL OF COMMAND \u2014 THE ARCHIVE'S FATE",
     "SituationSpeaker": "VexAI",
     "Situation": "The Exarch's fleet and Commander Vance are inbound. Captain, what becomes of the Archive?",
     "Counsel": [

@@ -1,0 +1,305 @@
+[
+  {
+    "Name": "RescueCrashSite_Landing",
+    "Lines": [
+      {
+        "Speaker": "VexAI",
+        "Text": "Distress beacon on the surface, Captain. A refuge skiff, Warden Kesh's cipher. One life sign, weak.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "TalaVane",
+        "Text": "Automata are converging on the wreck. Whoever is down there will not last the hour.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "ArisThorne",
+        "Text": "If there is a pilot alive in that hull, I want them in my bay.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "A landing party could reach the wreck. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueCrashSite_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "TalaVane",
+        "Text": "Automata down. The pilot is aboard the shuttle, Captain, and conscious.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "WrenHollis",
+        "Text": "Pilot Wren Hollis, refuge flight, Warden Kesh's people. I owe you a hull, Captain. And a life.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueCrashSite_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "ArisThorne",
+        "Text": "We had her out before the automata knew we were there, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "WrenHollis",
+        "Text": "Pilot Wren Hollis. Clean work, landing party. I would know; I have flown worse extractions.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueOutpost_Landing",
+    "Lines": [
+      {
+        "Speaker": "VexAI",
+        "Text": "Distress call from a survey outpost on the surface, Captain. Forty civilians behind a failing perimeter.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Cormaker",
+        "Text": "Survey crews. Nobody's soldiers. They will have no one else coming.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "TalaVane",
+        "Text": "Severant automata at the breach. It is a fight to get in, Captain, or a long walk around.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueOutpost_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "Cormaker",
+        "Text": "Breach held and the automata scrapped, Captain. Forty civilians, all alive.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "ArisThorne",
+        "Text": "Some need the bay. None need it urgently. We were in time.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueOutpost_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "TalaVane",
+        "Text": "We came in through the service lines and the automata never turned, Captain. Forty civilians, all alive.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Cormaker",
+        "Text": "They are asking who we are. I told them the truth.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueDerelict_Landing",
+    "Lines": [
+      {
+        "Speaker": "NixNull",
+        "Text": "Captain, a grounded Severant hulk is singing on an old Choir frequency. Not a beacon. A voice.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Lyra",
+        "Text": "That is a Choir hymn, Captain, and it is sung by one throat. Someone is alone in there.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "TalaVane",
+        "Text": "The hulk's defences are still awake. Whoever it is, the Severant left them behind.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "A landing party could reach the singer. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueDerelict_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "The defences are down and the singer is aboard, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "BrotherOstrin",
+        "Text": "I am Ostrin, once of the Ninth Choir. They cast me out for refusing the Silence. I did not expect anyone to answer.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "RescueDerelict_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "NixNull",
+        "Text": "We were in and out before the hulk's defences woke, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "BrotherOstrin",
+        "Text": "I am Ostrin, once of the Ninth Choir. You came quietly. The Choir would have approved of that, if of nothing else.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "WrenPersonal_Landing",
+    "Lines": [
+      {
+        "Speaker": "WrenHollis",
+        "Text": "The Hollow Reach went down in this field, Captain. Her flight recorder holds the names of everyone she carried.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "TalaVane",
+        "Text": "Automata patrol the wreck field. It is Hollis's call to ask, and yours to answer.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "A landing party could reach the recorder. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "WrenPersonal_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "WrenHollis",
+        "Text": "The recorder is aboard, Captain. Every name. Thank you for fighting for them.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "TalaVane",
+        "Text": "The Warden will want those names. So will their families.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "WrenPersonal_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "WrenHollis",
+        "Text": "We came and went like ghosts, Captain, and the recorder is aboard. Every name.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "ArisThorne",
+        "Text": "I will copy the list for the Quiet Hollow myself.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "OstrinPersonal_Landing",
+    "Lines": [
+      {
+        "Speaker": "BrotherOstrin",
+        "Text": "The Ninth Choir sealed its archive in this ruin before it took the Silence, Captain. I would read what they chose to forget.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Lyra",
+        "Text": "It is his history, Captain, and some of it is mine.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The ruin's guardians are awake. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "OstrinPersonal_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "BrotherOstrin",
+        "Text": "The archive is open and its record aboard, Captain. They knew the Silence would cost them. They chose it anyway.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Lyra",
+        "Text": "Then we know what they knew. That is something.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "OstrinPersonal_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "BrotherOstrin",
+        "Text": "We passed the guardians unseen, Captain, and the archive's record is aboard.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "NixNull",
+        "Text": "Old Choir encoding. I will have it readable by the next watch.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  }
+]

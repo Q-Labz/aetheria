@@ -150,5 +150,73 @@
     "RequiredFlags": [],
     "ForbiddenFlags": [],
     "bAlwaysAvailable": false
+  },
+  {
+    "Name": "WrenSteady",
+    "Officer": "WrenHollis",
+    "Council": "Talk_WrenSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [
+      "Companion_WrenHollis_Aboard"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "WrenTrusting",
+    "Officer": "WrenHollis",
+    "Council": "Talk_WrenTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [
+      "Companion_WrenHollis_Aboard"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "WrenPrivate",
+    "Officer": "WrenHollis",
+    "Council": "Talk_WrenPrivate",
+    "MinLoyalty": -1000,
+    "RequiredFlags": [
+      "Companion_WrenHollis_Aboard",
+      "Romance_WrenHollis_Active"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "WrenEnd",
+    "Officer": "WrenHollis",
+    "Council": "Talk_WrenEnd",
+    "MinLoyalty": -1000,
+    "RequiredFlags": [
+      "Companion_WrenHollis_Aboard",
+      "Romance_WrenHollis_Active"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": true
+  },
+  {
+    "Name": "OstrinSteady",
+    "Officer": "BrotherOstrin",
+    "Council": "Talk_OstrinSteady",
+    "MinLoyalty": 20,
+    "RequiredFlags": [
+      "Companion_BrotherOstrin_Aboard"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
+  },
+  {
+    "Name": "OstrinTrusting",
+    "Officer": "BrotherOstrin",
+    "Council": "Talk_OstrinTrusting",
+    "MinLoyalty": 60,
+    "RequiredFlags": [
+      "Companion_BrotherOstrin_Aboard"
+    ],
+    "ForbiddenFlags": [],
+    "bAlwaysAvailable": false
   }
 ]

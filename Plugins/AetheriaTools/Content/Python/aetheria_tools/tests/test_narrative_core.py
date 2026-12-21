@@ -126,9 +126,36 @@ class NarrativeCoreTest(unittest.TestCase):
 
     def test_romanceable_profiles_are_tala_and_jax(self):
         open_ = sorted(r["Name"] for r in self.data["DT_CrewProfiles"] if r.get("bRomanceable"))
-        self.assertEqual(open_, ["JaxMercer", "TalaVane"])
+        self.assertEqual(open_, ["JaxMercer", "TalaVane", "WrenHollis"])
         for r in self.data["DT_CrewProfiles"]:
             self.assertTrue(r.get("RomanceNote"), r["Name"])
+
+    def test_rescues_are_marked_with_a_survivor_council(self):
+        rows = {r["Name"]: r for r in self.data["DT_SurfaceMissions"]}
+        for name in core.RESCUES:
+            self.assertTrue(rows[name].get("bRescue"), name)
+            self.assertIn(rows[name]["SurvivorCouncil"], core.RESCUE_COUNCILS)
+        self.assertEqual(rows["RescueCrashSite"]["Survivor"], "WrenHollis")
+        self.assertEqual(rows["RescueDerelict"]["Survivor"], "BrotherOstrin")
+        self.assertEqual(rows["RescueOutpost"].get("Survivor", "Narrator"), "Narrator")
+        for name in core.PERSONAL_MISSIONS:
+            self.assertTrue(rows[name].get("bSideQuest"), name)
+
+    def test_survivor_council_needs_both_choices(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Council_Survivors_CrashSite"] = [o for o in data["DT_Council_Survivors_CrashSite"]
+                                                  if "Companion_WrenHollis_Left" not in o.get("SetFlags", [])]
+        self.assertTrue(any("Companion_WrenHollis_Left" in p for p in core.validate(data)))
+
+    def test_companion_talks_need_them_aboard(self):
+        data = copy.deepcopy(self.data)
+        next(t for t in data["DT_CrewTalks"] if t["Name"] == "WrenSteady")["RequiredFlags"] = []
+        self.assertTrue(any("WrenSteady" in p and "Aboard" in p for p in core.validate(data)))
+
+    def test_ostrin_is_not_open_to_romance(self):
+        ostrin = next(r for r in self.data["DT_CrewProfiles"] if r["Name"] == "BrotherOstrin")
+        self.assertFalse(ostrin.get("bRomanceable"))
+        self.assertIn("vow", ostrin["RomanceNote"])
 
     def test_talk_with_unknown_council_is_reported(self):
         data = copy.deepcopy(self.data)

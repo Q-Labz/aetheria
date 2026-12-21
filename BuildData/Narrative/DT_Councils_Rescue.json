@@ -1,0 +1,98 @@
+[
+  {
+    "Name": "Survivors_CrashSite",
+    "Title": "COUNCIL OF COMMAND: THE PILOT",
+    "SituationSpeaker": "WrenHollis",
+    "Situation": "My skiff is ash, Captain, and the Warden's relay is three leaps behind you. I can fly anything with a drive. Take me aboard, or set me down at the next Kesh relay. Either way, I am in your debt.",
+    "Counsel": [
+      {
+        "Officer": "TalaVane",
+        "Advice": "She is Kesh's, Captain. Aboard, she is also ours to protect.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "JaxMercer",
+        "Advice": "A pilot who has flown a refuge skiff through automata fire? I would take her.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "VexAI",
+        "Advice": "Either course is sound. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      }
+    ],
+    "Options": "/Game/Aetheria/Data/DT_Council_Survivors_CrashSite.DT_Council_Survivors_CrashSite",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Survivors_Outpost",
+    "Title": "COUNCIL OF COMMAND: THE SURVEY CREWS",
+    "SituationSpeaker": "Cormaker",
+    "Situation": "Forty survey crew, Captain, and an outpost that will not stand another night. They are asking what we will do with them.",
+    "Counsel": [
+      {
+        "Officer": "ArisThorne",
+        "Advice": "Aboard, I can treat them properly. The fleet has room.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "Cormaker",
+        "Advice": "Escort them to a safe lane and let them choose their own port. That is what they will want.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "VexAI",
+        "Advice": "Both courses keep them alive. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      }
+    ],
+    "Options": "/Game/Aetheria/Data/DT_Council_Survivors_Outpost.DT_Council_Survivors_Outpost",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Survivors_Derelict",
+    "Title": "COUNCIL OF COMMAND: THE SINGER",
+    "SituationSpeaker": "BrotherOstrin",
+    "Situation": "The Choir will not have me back, Captain, and I will not go back to them. I can read the old songs and the older records. If this fleet has use for that, I would serve it. If not, set me down where I can be of use to someone.",
+    "Counsel": [
+      {
+        "Officer": "Lyra",
+        "Advice": "He sings the way my mother's people did, Captain. I would hear what he knows.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "TalaVane",
+        "Advice": "A Severant aboard will be noticed by the Exarch, Captain. That is not a reason to refuse him.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      },
+      {
+        "Officer": "VexAI",
+        "Advice": "Either course is sound. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None"
+      }
+    ],
+    "Options": "/Game/Aetheria/Data/DT_Council_Survivors_Derelict.DT_Council_Survivors_Derelict",
+    "RequiredFlags": [],
+    "Intro": "None"
+  }
+]

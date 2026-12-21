@@ -11,6 +11,7 @@
 class UAetheriaScanTargetComponent;
 class AAetheriaArchiveSentry;
 class UAetheriaGameInstance;
+class AAetheriaCompanionCharacter;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMissionBeatChanged, E_MissionBeat, Beat);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMissionComm, E_Speaker, Speaker, const FText&, Line);
@@ -44,6 +45,18 @@ public:
 	/** First checkpoint (the landing) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mission")
 	TObjectPtr<AActor> StartCheckpoint;
+
+	/** Squadmate pawn class (BP_Companion); the companion comes from the campaign's Squadmate */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mission")
+	TSubclassOf<AAetheriaCompanionCharacter> SquadmateClass;
+
+	/** The squadmate on this mission, if one was brought down */
+	UPROPERTY(Transient, BlueprintReadOnly, Category="Mission")
+	TObjectPtr<AAetheriaCompanionCharacter> SquadmateActor;
+
+	/** Puts the squadmate (if any) beside the Captain: at the start and after each checkpoint respawn */
+	UFUNCTION(BlueprintCallable, Category="Mission")
+	void PlaceSquadmate();
 
 	UFUNCTION(BlueprintPure, Category="Mission")
 	E_MissionBeat GetBeat() const;

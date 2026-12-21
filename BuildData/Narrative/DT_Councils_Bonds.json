@@ -158,5 +158,65 @@
     "Options": "/Game/Aetheria/Data/DT_Council_Talk_CormakerTrusting.DT_Council_Talk_CormakerTrusting",
     "RequiredFlags": [],
     "Intro": "None"
+  },
+  {
+    "Name": "Talk_WrenSteady",
+    "Title": "THE PILOT",
+    "SituationSpeaker": "WrenHollis",
+    "Situation": "Captain. I have been flying the shuttle when the duty roster allows. Your pilots are good. I am faster. I would like to teach them, if you will allow it.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_WrenSteady.DT_Council_Talk_WrenSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_WrenTrusting",
+    "Title": "THE HOLLOW REACH",
+    "SituationSpeaker": "WrenHollis",
+    "Situation": "My tender, the Hollow Reach, went down with everyone she carried. Her flight recorder is still out there, Captain. I have never asked a commander for anything. I am asking you. And there is something else I would say, if you will let me.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_WrenTrusting.DT_Council_Talk_WrenTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_WrenPrivate",
+    "Title": "THE LONG WAY ROUND",
+    "SituationSpeaker": "WrenHollis",
+    "Situation": "Off duty, Captain. I plotted us the long way round the hangar, so no one would ask why the pilot is walking with the Captain. Old refuge habit.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_WrenPrivate.DT_Council_Talk_WrenPrivate",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_WrenEnd",
+    "Title": "A PRIVATE WORD",
+    "SituationSpeaker": "WrenHollis",
+    "Situation": "You wanted a word, Captain?",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_WrenEnd.DT_Council_Talk_WrenEnd",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_OstrinSteady",
+    "Title": "THE SINGER",
+    "SituationSpeaker": "BrotherOstrin",
+    "Situation": "Captain, your weaver and I have been comparing songs. Hers are older than mine. I did not think there were any older than mine.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_OstrinSteady.DT_Council_Talk_OstrinSteady",
+    "RequiredFlags": [],
+    "Intro": "None"
+  },
+  {
+    "Name": "Talk_OstrinTrusting",
+    "Title": "THE NINTH CHOIR",
+    "SituationSpeaker": "BrotherOstrin",
+    "Situation": "The Ninth Choir sealed its archive before it took the Silence, Captain. I know where. I would read what they chose to forget, and I would read it with this crew at my back.",
+    "Counsel": [],
+    "Options": "/Game/Aetheria/Data/DT_Council_Talk_OstrinTrusting.DT_Council_Talk_OstrinTrusting",
+    "RequiredFlags": [],
+    "Intro": "None"
   }
 ]

@@ -26,7 +26,7 @@ class UAetheriaSaveGame : public USaveGame
 
 public:
 
-	static constexpr int32 CurrentVersion = 3; // 3: surface missions (older saves load with empty surface fields)
+	static constexpr int32 CurrentVersion = 4; // 3: surface missions; 4: rescues and companions (older saves load with none)
 
 	UPROPERTY()
 	int32 Version = CurrentVersion;

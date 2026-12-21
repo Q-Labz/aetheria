@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaMissionDirector.h"
+#include "TimerManager.h"
+#include "AetheriaCompanionCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AetheriaArchiveSentry.h"
 #include "AetheriaCaptainCharacter.h"
@@ -24,6 +26,8 @@ void AAetheriaMissionDirector::BeginPlay()
 	{
 		Checkpoint = StartCheckpoint;
 	}
+	// the Captain's pawn is spawned by the game mode; place the squadmate once it is there
+	GetWorldTimerManager().SetTimerForNextTick(this, &AAetheriaMissionDirector::PlaceSquadmate);
 }
 
 E_MissionBeat AAetheriaMissionDirector::GetBeat() const
@@ -85,6 +89,7 @@ void AAetheriaMissionDirector::OnCaptainDowned()
 	}
 	Captain->Health->Restore();
 	Captain->GetCharacterMovement()->StopMovementImmediately();
+	PlaceSquadmate(); // the squadmate comes back with the Captain, on their feet
 
 	// live sentries go home at full health; the dead stay dead
 	TArray<AAetheriaArchiveSentry*> ToReset;
@@ -182,4 +187,50 @@ AAetheriaMissionDirector* AAetheriaMissionDirector::Find(const UObject* WorldCon
 		return *It;
 	}
 	return nullptr;
+}
+
+void AAetheriaMissionDirector::PlaceSquadmate()
+{
+	UWorld* World = GetWorld();
+	const UAetheriaGameInstance* GI = CampaignOverride ? CampaignOverride.Get() : Cast<UAetheriaGameInstance>(UGameplayStatics::GetGameInstance(this));
+	APawn* Captain = CaptainOverride ? CaptainOverride.Get() : UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!World || !GI || !Captain || GI->Squadmate.IsNone())
+	{
+		return;
+	}
+	E_Speaker Who = E_Speaker::Narrator;
+	for (E_Speaker Companion : GI->CompanionsAboard())
+	{
+		if (FName(*UAetheriaGameInstance::OfficerKey(Companion)) == GI->Squadmate)
+		{
+			Who = Companion;
+		}
+	}
+	if (Who == E_Speaker::Narrator)
+	{
+		return; // not aboard (an old choice): no one comes down
+	}
+	const FVector At = Captain->GetActorLocation() - Captain->GetActorRightVector() * 150.0f - Captain->GetActorForwardVector() * 80.0f;
+	if (!SquadmateActor)
+	{
+		UClass* Class = SquadmateClass ? SquadmateClass.Get()
+			: LoadClass<AAetheriaCompanionCharacter>(nullptr, TEXT("/Game/Aetheria/Surface/BP_Companion.BP_Companion_C"));
+		if (!Class)
+		{
+			Class = AAetheriaCompanionCharacter::StaticClass();
+		}
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		SquadmateActor = World->SpawnActor<AAetheriaCompanionCharacter>(Class, At, Captain->GetActorRotation(), Spawn);
+		if (SquadmateActor)
+		{
+			SquadmateActor->Who = Who;
+		}
+		return;
+	}
+	SquadmateActor->SetActorLocationAndRotation(At, Captain->GetActorRotation(), false, nullptr, ETeleportType::ResetPhysics);
+	if (SquadmateActor->Health)
+	{
+		SquadmateActor->Health->Restore();
+	}
 }

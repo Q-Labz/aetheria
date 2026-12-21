@@ -2,6 +2,8 @@
 
 #include "AetheriaSurfaceBolt.h"
 #include "AetheriaHealthComponent.h"
+#include "AetheriaCaptainCharacter.h"
+#include "AetheriaCompanionCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -42,6 +44,12 @@ void AAetheriaSurfaceBolt::Launch(const FVector& Direction, float Speed, float D
 bool AAetheriaSurfaceBolt::TryHit(AActor* Other)
 {
 	if (bSpent || !Other || Other == Owner_.Get() || Other == this)
+	{
+		return false;
+	}
+	// the landing party does not shoot itself: the Captain's and the squadmate's bolts pass through each other
+	auto Friendly = [](const AActor* Actor) { return Actor && (Actor->IsA<AAetheriaCaptainCharacter>() || Actor->IsA<AAetheriaCompanionCharacter>()); };
+	if (Friendly(Owner_.Get()) && Friendly(Other))
 	{
 		return false;
 	}

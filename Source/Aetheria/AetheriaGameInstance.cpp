@@ -188,6 +188,10 @@ E_Encounter UAetheriaGameInstance::ExecuteLeap(FName To)
 		LastReport = FText::FromString(LastReport.ToString() + BleedNote);
 	}
 
+	if (CurrentNode != To)
+	{
+		CloseRescue(); // a distress call stays behind at its star
+	}
 	CurrentNode = To;
 
 	if (CurrentAct >= 7)
@@ -523,6 +527,7 @@ void UAetheriaGameInstance::StartAct(int32 Act)
 	}
 	CurrentAct = Act;
 	CurrentNode = ActStartNode(Act);
+	CloseRescue();
 	PursuitClock = 0;
 	ChartedRoutes.Reset();
 	PendingBattle = NAME_None;
@@ -708,6 +713,8 @@ FText UAetheriaGameInstance::SpeakerName(E_Speaker S) const
 	case E_Speaker::CommanderVance: return FText::FromString(TEXT("COMMANDER VANCE"));
 	case E_Speaker::WardenKesh:     return FText::FromString(TEXT("WARDEN KESH — THE QUIET HOLLOW"));
 	case E_Speaker::ExarchIthane:   return FText::FromString(TEXT("EXARCH SOL ITHANE"));
+	case E_Speaker::WrenHollis:     return FText::FromString(TEXT("WREN HOLLIS — PILOT"));
+	case E_Speaker::BrotherOstrin:  return FText::FromString(TEXT("BROTHER OSTRIN — SINGER"));
 	}
 	return FText::GetEmpty();
 }
@@ -754,6 +761,10 @@ void UAetheriaGameInstance::ResetCampaign()
 	OutpostDarkLeaps = Defaults->OutpostDarkLeaps;
 	PendingBattle = NAME_None;
 	PendingBattleCouncil = NAME_None;
+	CloseRescue();
+	RescueRolls = 0;
+	RescueSeed = FMath::Rand(); // each new command rolls its own distress calls
+	Squadmate = NAME_None;
 	NextScreen = TEXT("NewGame");
 }
 
@@ -775,6 +786,8 @@ namespace AetheriaSurfaceFlags
 		return FromRow.IsNone() ? FName(*(Mission.ToString() + Suffix)) : FromRow;
 	}
 	FName Done(FName Mission) { return FName(*(TEXT("SurfaceDone_") + Mission.ToString())); }
+	/** Loyalty a companion gains for each landing flown as the Captain's squadmate */
+	constexpr int32 SquadmateBond = 10;
 	FName Declined(FName Mission) { return FName(*(TEXT("SurfaceDeclined_") + Mission.ToString())); }
 }
 
@@ -792,6 +805,14 @@ void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Rou
 		StoryFlags.Add(Pick(Row ? Row->QuietFlag : NAME_None, Mission, TEXT("RouteQuiet")));
 	}
 	StoryFlags.Add(Done(Mission));
+	// a companion who came down as squadmate grows closer for it: the way to their Trusting talk
+	for (E_Speaker Companion : CompanionsAboard())
+	{
+		if (!Squadmate.IsNone() && FName(*OfficerKey(Companion)) == Squadmate)
+		{
+			ModifyLoyalty(Companion, AetheriaSurfaceFlags::SquadmateBond);
+		}
+	}
 	for (const FName& Record : Log)
 	{
 		AddSurfaceLog(Record);
@@ -837,6 +858,10 @@ namespace AetheriaBonds
 
 FName UAetheriaGameInstance::LandingAvailable(FName Node) const
 {
+	if (!OpenRescue.IsNone() && OpenRescueNode == Node && GetSurfaceMission(OpenRescue))
+	{
+		return OpenRescue; // the open distress call (or a personal mission) at this star
+	}
 	const UDataTable* Events = GetNodeEvents();
 	const FS_NodeEvent* Event = Events && !Node.IsNone() ? Events->FindRow<FS_NodeEvent>(Node, TEXT("LandingAvailable"), false) : nullptr;
 	if (!Event || Event->SurfaceMission.IsNone() || !GetSurfaceMission(Event->SurfaceMission))
@@ -866,7 +891,7 @@ TArray<FName> UAetheriaGameInstance::AvailableCrewTalks(E_Speaker Officer) const
 	for (const FName& Name : Talks->GetRowNames())
 	{
 		const FS_CrewTalk* Talk = Talks->FindRow<FS_CrewTalk>(Name, TEXT("AvailableCrewTalks"), false);
-		if (!Talk || Talk->Officer != Officer)
+		if (!Talk || Talk->Officer != Officer || (IsCompanion(Officer) && !IsAboard(Officer)))
 		{
 			continue;
 		}
@@ -913,3 +938,147 @@ FString UAetheriaGameInstance::OfficerKey(E_Speaker Officer)
 {
 	return StaticEnum<E_Speaker>()->GetNameStringByValue(static_cast<int64>(Officer));
 }
+
+// ---- Rescues and companions (filled in by the rescues plan, Task 3) ----
+
+namespace AetheriaRescue
+{
+	const E_Speaker Companions[] = { E_Speaker::WrenHollis, E_Speaker::BrotherOstrin };
+	constexpr int32 StartLoyalty = 30; // Steady: their first talk is open as soon as they are aboard
+
+	FName Aboard(E_Speaker Who) { return FName(*FString::Printf(TEXT("Companion_%s_Aboard"), *UAetheriaGameInstance::OfficerKey(Who))); }
+	FName Left(E_Speaker Who) { return FName(*FString::Printf(TEXT("Companion_%s_Left"), *UAetheriaGameInstance::OfficerKey(Who))); }
+	FName Unlocked(FName Mission) { return FName(*(Mission.ToString() + TEXT("_Unlocked"))); }
+
+	/** Visited_<Node> in Act VII, Visited_Act<N>_<Node> after (as the controller writes it) */
+	FName Visited(const UAetheriaGameInstance* GI, FName Node)
+	{
+		return GI->CurrentAct == 7 ? FName(*(TEXT("Visited_") + Node.ToString()))
+			: FName(*FString::Printf(TEXT("Visited_Act%s_%s"), *UAetheriaGameInstance::ActNumeral(GI->CurrentAct), *Node.ToString()));
+	}
+}
+
+bool UAetheriaGameInstance::IsStoryStar(FName Node) const
+{
+	const UDataTable* Events = GetNodeEvents();
+	const FS_NodeEvent* Event = Events && !Node.IsNone() ? Events->FindRow<FS_NodeEvent>(Node, TEXT("IsStoryStar"), false) : nullptr;
+	if (!Event)
+	{
+		return false;
+	}
+	const bool bHasStory = !Event->ArrivalSequence.IsNone() || Event->ArrivalFlags.Num() > 0 || Event->Councils.Num() > 0 || !Event->SurfaceMission.IsNone();
+	if (!bHasStory)
+	{
+		return false;
+	}
+	if (!StoryFlags.Contains(AetheriaRescue::Visited(this, Node)))
+	{
+		return true; // the arrival itself is story
+	}
+	for (const FName& Council : Event->Councils)
+	{
+		if (!StoryFlags.Contains(FName(*(TEXT("Council_") + Council.ToString()))))
+		{
+			return true; // a council not yet held (some never become holdable; no call there, which is the safe side)
+		}
+	}
+	return !Event->SurfaceMission.IsNone() && ShouldOfferSurface(Event->SurfaceMission);
+}
+
+FName UAetheriaGameInstance::RollDistressCall(FName Node)
+{
+	if (!OpenRescue.IsNone() || Node.IsNone() || IsStoryStar(Node))
+	{
+		return NAME_None; // one call at a time; never over the star's own story
+	}
+	const UDataTable* Missions = SurfaceMissionsTable.IsNull() ? nullptr : SurfaceMissionsTable.LoadSynchronous();
+	if (!Missions)
+	{
+		Missions = LoadObject<UDataTable>(nullptr, TEXT("/Game/Aetheria/Data/DT_SurfaceMissions.DT_SurfaceMissions"));
+	}
+	if (!Missions)
+	{
+		return NAME_None;
+	}
+	TArray<FName> Rescues;
+	for (const FName& Name : Missions->GetRowNames())
+	{
+		const FS_SurfaceMission* Row = Missions->FindRow<FS_SurfaceMission>(Name, TEXT("RollDistressCall"), false);
+		if (!Row)
+		{
+			continue;
+		}
+		// a companion's personal mission, once unlocked, comes in at the next quiet star until it is done
+		if (Row->bSideQuest && StoryFlags.Contains(AetheriaRescue::Unlocked(Name)) && ShouldOfferSurface(Name))
+		{
+			OpenRescue = Name;
+			OpenRescueNode = Node;
+			return Name;
+		}
+		const bool bSurvivorFree = Row->Survivor == E_Speaker::Narrator
+			|| (!IsAboard(Row->Survivor) && !StoryFlags.Contains(AetheriaRescue::Left(Row->Survivor)));
+		if (Row->bRescue && bSurvivorFree)
+		{
+			Rescues.Add(Name);
+		}
+	}
+	FRandomStream Stream(RescueSeed * 7919 + RescueRolls * 104729 + 1);
+	++RescueRolls;
+	if (Rescues.IsEmpty() || Stream.FRand() >= RescueChance)
+	{
+		return NAME_None;
+	}
+	OpenRescue = Rescues[Stream.RandRange(0, Rescues.Num() - 1)];
+	OpenRescueNode = Node;
+	// a repeatable rescue (the unnamed outpost) flown before is a new call, not the old one finished: a save
+	// made at its offer must resume at the offer, not at the last run's debrief
+	StoryFlags.Remove(AetheriaSurfaceFlags::Done(OpenRescue));
+	return OpenRescue;
+}
+
+void UAetheriaGameInstance::CloseRescue()
+{
+	OpenRescue = NAME_None;
+	OpenRescueNode = NAME_None;
+}
+
+void UAetheriaGameInstance::TakeAboard(E_Speaker Survivor)
+{
+	if (!IsCompanion(Survivor))
+	{
+		return;
+	}
+	StoryFlags.Remove(AetheriaRescue::Left(Survivor));
+	StoryFlags.Add(AetheriaRescue::Aboard(Survivor));
+	if (!CrewLoyalty.Contains(Survivor))
+	{
+		CrewLoyalty.Add(Survivor, AetheriaRescue::StartLoyalty);
+	}
+}
+
+void UAetheriaGameInstance::LeaveBehind(E_Speaker Survivor)
+{
+	if (IsCompanion(Survivor) && !IsAboard(Survivor))
+	{
+		StoryFlags.Add(AetheriaRescue::Left(Survivor)); // costs nothing; this survivor's call is not rolled again
+	}
+}
+
+bool UAetheriaGameInstance::IsAboard(E_Speaker Who) const
+{
+	return IsCompanion(Who) && StoryFlags.Contains(AetheriaRescue::Aboard(Who));
+}
+
+TArray<E_Speaker> UAetheriaGameInstance::CompanionsAboard() const
+{
+	TArray<E_Speaker> Out;
+	for (E_Speaker Who : AetheriaRescue::Companions)
+	{
+		if (IsAboard(Who))
+		{
+			Out.Add(Who);
+		}
+	}
+	return Out;
+}
+bool UAetheriaGameInstance::IsCompanion(E_Speaker Who) { return Who == E_Speaker::WrenHollis || Who == E_Speaker::BrotherOstrin; }

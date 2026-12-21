@@ -154,6 +154,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Crew")
 	void ShowCrewRoster();
 
+	/** The distress call picked up at this star: Vex reports it, then the answer / hold course offer */
+	UFUNCTION(BlueprintCallable, Category="Rescue")
+	void ShowDistressCall();
+
 	/** Holds a talk (DT_CrewTalks row) as its council; the flow returns to the star map after it */
 	UFUNCTION(BlueprintCallable, Category="Crew")
 	void OpenCrewTalk(FName Talk);
