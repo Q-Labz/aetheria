@@ -1,0 +1,78 @@
+[
+  {
+    "Name": "End",
+    "Label": "I think we should go back to how things were, Tala.",
+    "ApprovalHint": "Ends the bond. Nothing else changes.",
+    "RequiresBackground": false,
+    "RequiredBackground": "SynodEnvoy",
+    "LeaningDelta": 0,
+    "LoyaltyDeltas": {},
+    "InstabilityDelta": 0.0,
+    "ChronoDelta": 0.0,
+    "SetFlag": "None",
+    "Outcome": [
+      {
+        "Speaker": "TalaVane",
+        "Text": "Then we go back, Captain. Nothing changes on the bridge. You have my word on that.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ],
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "MinStanding": -1000,
+    "MaxStanding": 1000,
+    "MinLoyaltyAny": {},
+    "RequiredStates": {},
+    "StandingDelta": 0,
+    "PursuitDelta": 0,
+    "ExposureDelta": 0,
+    "HullDelta": 0.0,
+    "SetFlags": [
+      "Romance_TalaVane_Ended"
+    ],
+    "SetStates": {},
+    "ClearFlags": [
+      "Romance_TalaVane_Active"
+    ],
+    "PhantomDelta": 0,
+    "NextCouncil": "None",
+    "StartBattle": "None"
+  },
+  {
+    "Name": "Glad",
+    "Label": "Only to say I am glad you are here.",
+    "ApprovalHint": "Tala takes it in stride.",
+    "RequiresBackground": false,
+    "RequiredBackground": "SynodEnvoy",
+    "LeaningDelta": 0,
+    "LoyaltyDeltas": {},
+    "InstabilityDelta": 0.0,
+    "ChronoDelta": 0.0,
+    "SetFlag": "None",
+    "Outcome": [
+      {
+        "Speaker": "TalaVane",
+        "Text": "So am I, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ],
+    "RequiredFlags": [],
+    "ForbiddenFlags": [],
+    "MinStanding": -1000,
+    "MaxStanding": 1000,
+    "MinLoyaltyAny": {},
+    "RequiredStates": {},
+    "StandingDelta": 0,
+    "PursuitDelta": 0,
+    "ExposureDelta": 0,
+    "HullDelta": 0.0,
+    "SetFlags": [],
+    "SetStates": {},
+    "ClearFlags": [],
+    "PhantomDelta": 0,
+    "NextCouncil": "None",
+    "StartBattle": "None"
+  }
+]

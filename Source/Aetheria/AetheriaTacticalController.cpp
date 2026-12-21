@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaTacticalController.h"
+#include "AetheriaTacticalRules.h"
 #include "AetheriaCombatHUD.h"
 #include "AetheriaCombatManager.h"
 #include "AetheriaCommandPawn.h"
@@ -8,6 +9,9 @@
 #include "AetheriaGameInstance.h"
 #include "AetheriaMoveMarker.h"
 #include "AetheriaPhantomSquadron.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/WorldSettings.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -46,6 +50,10 @@ AAetheriaTacticalController::AAetheriaTacticalController()
 	Group3Action = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_Group3.IA_Group3"));
 	CameraPanAction = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_CameraPan.IA_CameraPan"));
 	ZoomAction = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_Zoom.IA_Zoom"));
+	TakeHelmAction = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_TakeHelm.IA_TakeHelm"));
+	ThrottleAction = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_Throttle.IA_Throttle"));
+	TurnAction = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_Turn.IA_Turn"));
+	FireAction = FindInputAsset<UInputAction>(TEXT("/Game/Aetheria/Input/IA_HelmFire.IA_HelmFire"));
 
 	HUDClass = TSoftClassPtr<UAetheriaCombatHUD>(FSoftObjectPath(TEXT("/Game/Aetheria/UI/WBP_CombatHUD.WBP_CombatHUD_C")));
 	MoveMarkerClass = TSoftClassPtr<AAetheriaMoveMarker>(FSoftObjectPath(TEXT("/Game/Aetheria/Combat/BP_MoveMarker.BP_MoveMarker_C")));
@@ -117,6 +125,38 @@ void AAetheriaTacticalController::SetupInputComponent()
 	{
 		Input->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &AAetheriaTacticalController::OnZoom);
 	}
+
+	// the helm
+	auto Load = [](TObjectPtr<UInputAction>& Action, const TCHAR* Path)
+	{
+		if (!Action)
+		{
+			Action = LoadObject<UInputAction>(nullptr, Path);
+		}
+	};
+	Load(TakeHelmAction, TEXT("/Game/Aetheria/Input/IA_TakeHelm.IA_TakeHelm"));
+	Load(ThrottleAction, TEXT("/Game/Aetheria/Input/IA_Throttle.IA_Throttle"));
+	Load(TurnAction, TEXT("/Game/Aetheria/Input/IA_Turn.IA_Turn"));
+	Load(FireAction, TEXT("/Game/Aetheria/Input/IA_HelmFire.IA_HelmFire"));
+	BindStarted(TakeHelmAction, &AAetheriaTacticalController::OnTakeHelm);
+	BindStarted(FireAction, &AAetheriaTacticalController::OnFirePressed);
+	if (FireAction)
+	{
+		Input->BindAction(FireAction, ETriggerEvent::Completed, this, &AAetheriaTacticalController::OnFireReleased);
+	}
+	if (ThrottleAction)
+	{
+		Input->BindAction(ThrottleAction, ETriggerEvent::Started, this, &AAetheriaTacticalController::OnThrottle);
+	}
+	if (TurnAction)
+	{
+		Input->BindAction(TurnAction, ETriggerEvent::Triggered, this, &AAetheriaTacticalController::OnTurn);
+		Input->BindAction(TurnAction, ETriggerEvent::Completed, this, &AAetheriaTacticalController::OnTurn);
+	}
+
+	// any key cuts a cinematic short; the key still does its own job
+	FInputKeyBinding& AnyKey = InputComponent->BindKey(EKeys::AnyKey, IE_Pressed, this, &AAetheriaTacticalController::OnAnyKeyDuringCinematic);
+	AnyKey.bConsumeInput = false;
 }
 
 void AAetheriaTacticalController::PlayerTick(float DeltaTime)
@@ -126,6 +166,50 @@ void AAetheriaTacticalController::PlayerTick(float DeltaTime)
 	if (bAimingBeam && Flagship)
 	{
 		Flagship->ShowPreview(CursorToPlane());
+	}
+
+	// the battle's cinematic moments come to this controller
+	if (Manager && !Manager->OnCinematicEvent.IsAlreadyBound(this, &AAetheriaTacticalController::HandleCinematicEvent))
+	{
+		Manager->OnCinematicEvent.AddDynamic(this, &AAetheriaTacticalController::HandleCinematicEvent);
+	}
+	if (bInCinematic)
+	{
+		const double Now = GetWorld()->GetRealTimeSeconds();
+		if (Now >= CinematicEndsAt || (Manager && Manager->bBattleOver) || !IsValid(CinematicCamera))
+		{
+			EndCinematic();
+		}
+		else if (IsValid(CinematicFocus))
+		{
+			// a slow orbit around the moment, on real time
+			const double Into = CinematicSeconds - (CinematicEndsAt - Now);
+			const FVector Focus = CinematicFocus->GetActorLocation();
+			const float Yaw = float(LastCinematicRealTime * 37.0 + Into * 22.0);
+			const FVector Offset = FRotator(-14.0f, Yaw, 0.0f).Vector() * -2500.0f;
+			CinematicCamera->SetActorLocationAndRotation(Focus + Offset, (Focus - (Focus + Offset)).Rotation());
+		}
+	}
+
+	if (bAtHelm)
+	{
+		if (!Flagship || !Flagship->IsAlive())
+		{
+			SetHelm(false);
+			bResumeAtHelm = false;
+		}
+		else
+		{
+			// the cinematic camera is not the Captain's view: hold the aim until it hands back
+			if (!AetheriaTactical::SwallowsClick(bInCinematic, GetWorld()->GetRealTimeSeconds(), CinematicEndsAt))
+			{
+				Flagship->HelmAim = CursorToPlane();
+			}
+			if (HUD)
+			{
+				HUD->SetThrottle(Flagship->HelmThrottle);
+			}
+		}
 	}
 }
 
@@ -156,6 +240,16 @@ AAetheriaShipBase* AAetheriaTacticalController::ShipUnderCursor() const
 
 void AAetheriaTacticalController::SetTacPause(bool bPaused)
 {
+	if (bPaused && bInCinematic)
+	{
+		EndCinematic();
+	}
+	// a pause is always planned from the command view; resuming goes back to the helm if the Captain had it
+	if (bPaused && bAtHelm)
+	{
+		bResumeAtHelm = true;
+		SetHelm(false);
+	}
 	bTacPaused = bPaused;
 	UGameplayStatics::SetGamePaused(this, bPaused);
 
@@ -166,6 +260,11 @@ void AAetheriaTacticalController::SetTacPause(bool bPaused)
 	if (!bPaused)
 	{
 		ExecuteQueued();
+		if (bResumeAtHelm)
+		{
+			bResumeAtHelm = false;
+			SetHelm(true);
+		}
 	}
 }
 
@@ -233,6 +332,18 @@ void AAetheriaTacticalController::OnTogglePause()
 
 void AAetheriaTacticalController::OnSelect()
 {
+	if (bAtHelm)
+	{
+		return; // at the helm the left button is the trigger
+	}
+	if (AetheriaTactical::SwallowsClick(bInCinematic, GetWorld()->GetRealTimeSeconds(), CinematicEndsAt))
+	{
+		if (bInCinematic)
+		{
+			EndCinematic(); // the click hands the view back; it is not an order aimed through the cinematic camera
+		}
+		return;
+	}
 	if (bAimingBeam)
 	{
 		AAetheriaShipBase* Target = ShipUnderCursor();
@@ -286,10 +397,30 @@ void AAetheriaTacticalController::OnSelect()
 
 void AAetheriaTacticalController::OnCommand()
 {
+	if (bAtHelm)
+	{
+		return;
+	}
+	if (AetheriaTactical::SwallowsClick(bInCinematic, GetWorld()->GetRealTimeSeconds(), CinematicEndsAt))
+	{
+		if (bInCinematic)
+		{
+			EndCinematic();
+		}
+		return;
+	}
 	PruneSelection();
 	if (Selected.Num() == 0)
 	{
 		return;
+	}
+
+	// an order to the flagship while paused from the helm is the Captain's choice: keep it, and stay in command view
+	const bool bFlagshipOrdered = Flagship && Selected.Contains(Flagship);
+	if (bResumeAtHelm && !AetheriaTactical::ResumeAtHelm(bResumeAtHelm, bFlagshipOrdered))
+	{
+		bResumeAtHelm = false;
+		Log(E_Speaker::VexAI, TEXT("Flagship orders received. Command view retained on resume."));
 	}
 
 	AAetheriaShipBase* Target = ShipUnderCursor();
@@ -340,6 +471,20 @@ void AAetheriaTacticalController::OnAimBeam()
 		return;
 	}
 
+	// at the helm there is no aiming mode: the beam goes where the crosshair is
+	if (bAtHelm)
+	{
+		if (Flagship->CanFireBeam())
+		{
+			Flagship->FireBeam(Flagship->HelmAim);
+		}
+		else
+		{
+			Log(E_Speaker::TalaVane, TEXT("Beam not ready, Captain."));
+		}
+		return;
+	}
+
 	if (Flagship->CanFireBeam() && !bBeamQueued)
 	{
 		bAimingBeam = true;
@@ -380,21 +525,37 @@ void AAetheriaTacticalController::OnChronoSurge()
 
 void AAetheriaTacticalController::OnGroup1()
 {
+	if (bAtHelm)
+	{
+		return;
+	}
 	SelectShips({ Flagship.Get() });
 }
 
 void AAetheriaTacticalController::OnGroup2()
 {
+	if (bAtHelm)
+	{
+		return;
+	}
 	SelectShips({ Squadron1.Get() });
 }
 
 void AAetheriaTacticalController::OnGroup3()
 {
+	if (bAtHelm)
+	{
+		return;
+	}
 	SelectShips({ Squadron2.Get() });
 }
 
 void AAetheriaTacticalController::OnCameraPan(const FInputActionValue& Value)
 {
+	if (bAtHelm)
+	{
+		return; // W/S and A/D are throttle and rudder at the helm
+	}
 	if (AAetheriaCommandPawn* CommandPawn = Cast<AAetheriaCommandPawn>(GetPawn()))
 	{
 		CommandPawn->Pan(Value.Get<FVector2D>());
@@ -407,4 +568,186 @@ void AAetheriaTacticalController::OnZoom(const FInputActionValue& Value)
 	{
 		CommandPawn->Zoom(Value.Get<float>());
 	}
+}
+
+// ---- Helm and cinematic moments (stubs until Task 3/5) ----
+void AAetheriaTacticalController::SetHelm(bool bNewAtHelm)
+{
+	if (bNewAtHelm && (!Flagship || !Flagship->IsAlive()))
+	{
+		return;
+	}
+	if (bNewAtHelm == bAtHelm)
+	{
+		return;
+	}
+	bAtHelm = bNewAtHelm;
+
+	if (Flagship)
+	{
+		Flagship->bHelmControlled = bNewAtHelm;
+		Flagship->bHelmFiring = false;
+		Flagship->HelmTurn = 0.0f;
+		if (bNewAtHelm)
+		{
+			Flagship->HelmAim = Flagship->GetActorLocation() + Flagship->GetActorForwardVector() * Flagship->WeaponRange;
+			// its last orders would take over again when the Captain lets go of the helm
+			Flagship->bHasMoveOrder = false;
+			Flagship->AttackTarget = nullptr;
+		}
+		// the throttle setting is kept, so a pause at full ahead resumes at full ahead
+	}
+	if (bAimingBeam)
+	{
+		bAimingBeam = false;
+		if (HUD)
+		{
+			HUD->SetAimBanner(false);
+		}
+		if (Flagship)
+		{
+			Flagship->HidePreview();
+		}
+	}
+	if (AAetheriaCommandPawn* CommandPawn = Cast<AAetheriaCommandPawn>(GetPawn()))
+	{
+		CommandPawn->SetHelmTarget(bNewAtHelm ? Flagship.Get() : nullptr);
+	}
+	if (HUD)
+	{
+		HUD->SetHelmMode(bNewAtHelm);
+	}
+	CurrentMouseCursor = bNewAtHelm ? EMouseCursor::Crosshairs : EMouseCursor::Default;
+	Log(E_Speaker::VexAI, bNewAtHelm ? TEXT("Helm transferred. The Dreadnought answers to you, Captain.") : TEXT("Command view. The fleet awaits your orders."));
+}
+bool AAetheriaTacticalController::CanPlayCinematic(double RealNow) const
+{
+	if (bTacPaused || bInCinematic || (Manager && Manager->bBattleOver))
+	{
+		return false;
+	}
+	if (RealNow - LastCinematicRealTime < CinematicCooldown)
+	{
+		return false;
+	}
+	const UAetheriaGameInstance* GI = Cast<UAetheriaGameInstance>(GetGameInstance());
+	return !GI || GI->CinematicCamerasEnabled();
+}
+
+void AAetheriaTacticalController::PlayCinematic(AActor* Focus)
+{
+	UWorld* World = GetWorld();
+	if (!IsValid(Focus) || !World)
+	{
+		return;
+	}
+	const double Now = World->GetRealTimeSeconds();
+	if (!CanPlayCinematic(Now))
+	{
+		return;
+	}
+	LastCinematicRealTime = Now;
+	CinematicEndsAt = Now + CinematicSeconds;
+	CinematicFocus = Focus;
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector At = Focus->GetActorLocation() + FRotator(-14.0f, float(Now * 37.0), 0.0f).Vector() * -2500.0f;
+	ACameraActor* Camera = World->SpawnActor<ACameraActor>(At, (Focus->GetActorLocation() - At).Rotation(), Params);
+	if (!Camera)
+	{
+		return;
+	}
+	Camera->GetCameraComponent()->SetFieldOfView(50.0f);
+	Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+	CinematicCamera = Camera;
+	bInCinematic = true;
+	if (PlayerCameraManager)
+	{
+		SetViewTargetWithBlend(Camera, 0.3f);
+	}
+	UGameplayStatics::SetGlobalTimeDilation(this, CinematicDilation);
+}
+
+void AAetheriaTacticalController::EndCinematic()
+{
+	// always restores, whatever ended it
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.0f);
+	if (bInCinematic)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			CinematicEndsAt = World->GetRealTimeSeconds();   // clicks are held for the blend back from here
+		}
+		// with no pawn there is nothing to hand the view back to (pointing it at the controller itself recurses
+		// through ClientSetViewTarget and overflows the stack); the camera actor is still destroyed below
+		if (PlayerCameraManager && GetPawn())
+		{
+			SetViewTargetWithBlend(GetPawn(), float(AetheriaTactical::CinematicBlendBack));
+		}
+	}
+	bInCinematic = false;
+	CinematicFocus = nullptr;
+	if (IsValid(CinematicCamera))
+	{
+		CinematicCamera->Destroy();
+	}
+	CinematicCamera = nullptr;
+}
+void AAetheriaTacticalController::OnTakeHelm()
+{
+	if (bTacPaused)
+	{
+		// planning stays in the command view; the helm is taken (or given up) when the pause ends
+		bResumeAtHelm = !bResumeAtHelm && Flagship && Flagship->IsAlive();
+		Log(E_Speaker::VexAI, bResumeAtHelm ? TEXT("You will take the helm on resume, Captain.") : TEXT("Command view on resume."));
+		return;
+	}
+	SetHelm(!bAtHelm);
+}
+
+void AAetheriaTacticalController::OnThrottle(const FInputActionValue& Value)
+{
+	// three settings: all stop, half ahead, full ahead
+	if (bAtHelm && Flagship)
+	{
+		const float Step = Value.Get<float>() >= 0.0f ? 0.5f : -0.5f;
+		Flagship->HelmThrottle = FMath::Clamp(Flagship->HelmThrottle + Step, 0.0f, 1.0f);
+	}
+}
+
+void AAetheriaTacticalController::OnTurn(const FInputActionValue& Value)
+{
+	if (bAtHelm && Flagship)
+	{
+		Flagship->HelmTurn = FMath::Clamp(Value.Get<float>(), -1.0f, 1.0f);
+	}
+}
+
+void AAetheriaTacticalController::OnFirePressed()
+{
+	if (bAtHelm && Flagship)
+	{
+		Flagship->bHelmFiring = true;
+	}
+}
+
+void AAetheriaTacticalController::OnFireReleased()
+{
+	if (Flagship)
+	{
+		Flagship->bHelmFiring = false;
+	}
+}
+void AAetheriaTacticalController::OnAnyKeyDuringCinematic()
+{
+	if (bInCinematic)
+	{
+		EndCinematic();
+	}
+}
+
+void AAetheriaTacticalController::HandleCinematicEvent(AActor* Focus)
+{
+	PlayCinematic(Focus);
 }

@@ -23,15 +23,48 @@ class NarrativeCoreTest(unittest.TestCase):
     def test_row_counts_match_build_plan(self):
         counts = {t: len(rows) for t, rows in self.data.items()}
         # slice (CLAUDE.md phase 2): 8 sequences of its own, Relay 4, Directive 3
-        slice_sequences = [r for r in self.data["DT_Sequences"] if r["Name"] in core.TABLES["DT_Sequences"][1]]
+        slice_sequences = [r for r in self.data["DT_Sequences"] if r["Name"] in core.SLICE_SEQUENCES]
         self.assertEqual(len(slice_sequences), 8)
         self.assertEqual(counts["DT_Council_Relay"], 4)
         self.assertEqual(counts["DT_Council_Directive"], 3)
-        # Act VII: every council has its option table, every node an event row
-        self.assertEqual(counts["DT_Councils"], len(core.ACT_VII_COUNCILS))
+        # Acts VII to X: every council has its option table, every node an event row
+        self.assertEqual(counts["DT_Councils"], len(core.DATA_COUNCILS))
         self.assertEqual(counts["DT_NodeEvents_ActVII"], len(core.ACT_VII_NODES))
-        for name in core.ACT_VII_COUNCILS:
+        self.assertEqual(counts["DT_NodeEvents_ActVIII"], len(core.ACT_VIII_NODES))
+        self.assertEqual(counts["DT_NodeEvents_ActIX"], len(core.ACT_IX_NODES))
+        self.assertEqual(counts["DT_NodeEvents_ActX"], len(core.ACT_X_NODES))
+        for name in core.DATA_COUNCILS:
             self.assertGreater(counts[f"DT_Council_{name}"], 0, name)
+        battles = {r["Name"] for r in self.data["DT_Battles"]}
+        self.assertTrue(set(core.ACT_VIII_BATTLES + core.ACT_IX_BATTLES + core.ACT_X_BATTLES) <= battles)
+
+    def test_conditions(self):
+        for flag in ("State_VanceFate_Tried", "Leaning_Custodian", "Loyalty_TalaVane_Devoted", "Standing_Trusted"):
+            self.assertTrue(core.is_condition(flag), flag)
+        for flag in ("State_VanceFate", "Leaning_Kind", "Loyalty_Tala_Devoted", "Loyalty_VexAI_Devoted", "Standing_Friendly",
+                     "CureDelivered"):
+            self.assertFalse(core.is_condition(flag), flag)
+
+    def test_negation_and_conjunction(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Sequences"][0]["Lines"][0]["RequiredFlag"] = "CureDelivered+Not_InversionUsed"
+        self.assertEqual(core.validate(data), [])
+        data["DT_Sequences"][0]["Lines"][0]["RequiredFlag"] = "CureDelivered+Not_NeverSetAnywhere"
+        self.assertTrue(any("NeverSetAnywhere" in p for p in core.validate(data)))
+
+    def test_malformed_condition_is_reported(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Sequences"][0]["Lines"][0]["RequiredFlag"] = "Loyalty_Tala_Devoted"
+        self.assertTrue(any("Loyalty_Tala_Devoted" in p for p in core.validate(data)))
+
+    def test_clear_flags_must_be_set_somewhere(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Council_CuttersRest"][0]["ClearFlags"] = ["NeverSetAnywhere"]
+        self.assertTrue(any("clears flag 'NeverSetAnywhere'" in p for p in core.validate(data)))
+
+    def test_every_act_x_ending_is_reachable(self):
+        endings = {o["SetStates"].get("Ending") for o in self.data["DT_Council_Answer"] + self.data["DT_Council_EnvoyWords"]}
+        self.assertEqual(endings - {None}, set(core.ACT_X_ENDINGS))
 
     def test_act_vii_source_is_valid(self):
         self.assertEqual(core.validate(self.data), [])
@@ -54,6 +87,19 @@ class NarrativeCoreTest(unittest.TestCase):
         data["DT_Sequences"][0]["Lines"][0]["Speaker"] = "Stranger"
         self.assertIn("unknown speaker 'Stranger'", "\n".join(core.validate(data)))
 
+    def test_wave_timing_is_checked(self):
+        data = copy.deepcopy(self.data)
+        group = data["DT_Battles"][0]["Groups"][0]
+        group["ArriveAfterSeconds"] = -5
+        self.assertIn("ArriveAfterSeconds must not be negative", "\n".join(core.validate(data)))
+        group["ArriveAfterSeconds"] = 60
+        group["bAllied"] = True
+        self.assertIn("allied groups cannot arrive as a wave", "\n".join(core.validate(data)))
+
+    def test_wave_timing_defaults_to_zero(self):
+        rows = json.loads(core.to_import_json([{"Name": "B", "Groups": [{"ShipClass": "X", "Count": 1}]}], "DT_Battles"))
+        self.assertEqual(rows[0]["Groups"][0]["ArriveAfterSeconds"], 0)
+
     def test_validate_reports_flag_nothing_sets(self):
         data = copy.deepcopy(self.data)
         data["DT_Sequences"][0]["Lines"][0]["RequiredFlag"] = "NeverSet"
@@ -71,6 +117,109 @@ class NarrativeCoreTest(unittest.TestCase):
         data = copy.deepcopy(self.data)
         data["DT_Sequences"][0]["Lines"][0]["BackgroundOverride"] = {"Pirate": "Arr."}
         self.assertIn("unknown background 'Pirate'", "\n".join(core.validate(data)))
+
+    def test_validate_reports_unknown_surface_mission(self):
+        node = next(r for r in self.data["DT_NodeEvents_ActVII"] if r["Name"] == "VaultOfRecords")
+        node["SurfaceMission"] = "NoSuchMission"
+        self.assertIn("DT_NodeEvents_ActVII.VaultOfRecords: surface mission 'NoSuchMission' is not in DT_SurfaceMissions.",
+                      core.validate(self.data))
+
+    def test_validate_reports_surface_mission_with_unknown_debrief(self):
+        self.data["DT_SurfaceMissions"][0]["DebriefQuiet"] = "NoSuchSequence"
+        self.assertIn("DT_SurfaceMissions.VaultOfRecords: DebriefQuiet 'NoSuchSequence' is not in DT_Sequences.",
+                      core.validate(self.data))
+
+    def test_validate_reports_unknown_aftermath_sequence(self):
+        data = copy.deepcopy(self.data)
+        battle = next(r for r in data["DT_Battles"] if r["Name"] == "E3_Siege")
+        battle["BackgroundAftermath"]["GuildEngineer"] = "VIII_Vault_Missing"
+        self.assertIn("aftermath 'VIII_Vault_Missing'", "\n".join(core.validate(data)))
+
+    # ---- crew bonds and side quests ----
+
+    def test_romanceable_profiles_are_tala_and_jax(self):
+        open_ = sorted(r["Name"] for r in self.data["DT_CrewProfiles"] if r.get("bRomanceable"))
+        self.assertEqual(open_, ["JaxMercer", "TalaVane", "WrenHollis"])
+        for r in self.data["DT_CrewProfiles"]:
+            self.assertTrue(r.get("RomanceNote"), r["Name"])
+
+    def test_rescues_are_marked_with_a_survivor_council(self):
+        rows = {r["Name"]: r for r in self.data["DT_SurfaceMissions"]}
+        for name in core.RESCUES:
+            self.assertTrue(rows[name].get("bRescue"), name)
+            self.assertIn(rows[name]["SurvivorCouncil"], core.RESCUE_COUNCILS)
+        self.assertEqual(rows["RescueCrashSite"]["Survivor"], "WrenHollis")
+        self.assertEqual(rows["RescueDerelict"]["Survivor"], "BrotherOstrin")
+        self.assertEqual(rows["RescueOutpost"].get("Survivor", "Narrator"), "Narrator")
+        for name in core.PERSONAL_MISSIONS:
+            self.assertTrue(rows[name].get("bSideQuest"), name)
+
+    def test_survivor_council_needs_both_choices(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Council_Survivors_CrashSite"] = [o for o in data["DT_Council_Survivors_CrashSite"]
+                                                  if "Companion_WrenHollis_Left" not in o.get("SetFlags", [])]
+        self.assertTrue(any("Companion_WrenHollis_Left" in p for p in core.validate(data)))
+
+    def test_companion_talks_need_them_aboard(self):
+        data = copy.deepcopy(self.data)
+        next(t for t in data["DT_CrewTalks"] if t["Name"] == "WrenSteady")["RequiredFlags"] = []
+        self.assertTrue(any("WrenSteady" in p and "Aboard" in p for p in core.validate(data)))
+
+    def test_ostrin_is_not_open_to_romance(self):
+        ostrin = next(r for r in self.data["DT_CrewProfiles"] if r["Name"] == "BrotherOstrin")
+        self.assertFalse(ostrin.get("bRomanceable"))
+        self.assertIn("vow", ostrin["RomanceNote"])
+
+    def test_talk_with_unknown_council_is_reported(self):
+        data = copy.deepcopy(self.data)
+        data["DT_CrewTalks"][0]["Council"] = "NoSuchCouncil"
+        self.assertTrue(any("NoSuchCouncil" in p for p in core.validate(data)))
+
+    def test_romance_option_needs_a_romanceable_profile(self):
+        data = copy.deepcopy(self.data)
+        next(r for r in data["DT_CrewProfiles"] if r["Name"] == "TalaVane")["bRomanceable"] = False
+        self.assertTrue(any("not open to romance" in p for p in core.validate(data)))
+
+    def test_romanceable_officer_needs_an_always_available_end_talk(self):
+        data = copy.deepcopy(self.data)
+        data["DT_CrewTalks"] = [r for r in data["DT_CrewTalks"] if r["Name"] != "TalaEnd"]
+        self.assertTrue(any("no way to end" in p for p in core.validate(data)))
+
+    def test_ending_a_bond_costs_no_loyalty(self):
+        data = copy.deepcopy(self.data)
+        end = next(o for o in data["DT_Council_Talk_TalaEnd"] if "Romance_TalaVane_Ended" in o.get("SetFlags", []))
+        end["LoyaltyDeltas"] = {"TalaVane": -5}
+        self.assertTrue(any("costs loyalty" in p for p in core.validate(data)))
+
+    def test_bond_opening_option_is_never_the_only_option(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Council_Talk_TalaTrusting"] = [o for o in data["DT_Council_Talk_TalaTrusting"]
+                                                if "Romance_TalaVane_Active" in o.get("SetFlags", [])]
+        self.assertTrue(any("only option" in p for p in core.validate(data)))
+
+    def test_side_quests_are_marked_and_attached(self):
+        rows = {r["Name"]: r for r in self.data["DT_SurfaceMissions"]}
+        for name in ("AshfallConvoy", "GlassSeaYard"):
+            self.assertTrue(rows[name].get("bSideQuest"), name)
+        self.assertFalse(rows["VaultOfRecords"].get("bSideQuest", False))
+        nodes = {r["Name"]: r for r in self.data["DT_NodeEvents_ActVII"]}
+        self.assertEqual(nodes["AshfallVerge"]["SurfaceMission"], "AshfallConvoy")
+        self.assertEqual(nodes["GlassSea"]["SurfaceMission"], "GlassSeaYard")
+
+    def test_vault_scene_by_background(self):
+        # ACT_VIII §4.5: the key is in the vault for Synod Envoy and Guild Engineer only
+        battle = next(r for r in self.data["DT_Battles"] if r["Name"] == "E3_Infiltration")
+        sequences = {r["Name"]: r for r in self.data["DT_Sequences"]}
+        for bg in core.BACKGROUNDS:
+            scene = sequences[battle["BackgroundAftermath"][bg]]
+            self.assertEqual("CoalitionKeyRecovered" in scene.get("SetFlags", []),
+                             bg in ("SynodEnvoy", "GuildEngineer"), bg)
+
+    def test_override_only_line_shows_for_its_background_only(self):
+        thief = "And bring back what you took from my vault, thief."
+        for bg in core.BACKGROUNDS:
+            lines = [t for _, t in core.resolve_sequence(self.data, "VIII_TitheMarker_Arrival", bg, [], "Hale")]
+            self.assertEqual(thief in lines, bg == "OutcastCorsair", bg)
 
     def test_both_architect_outcomes_are_reachable_for_every_background(self):
         outcomes = core.architect_outcomes(self.data)

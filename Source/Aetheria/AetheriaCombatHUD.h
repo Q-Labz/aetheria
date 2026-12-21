@@ -31,6 +31,27 @@ public:
 	UFUNCTION(BlueprintCallable, Category="HUD")
 	void SetAimBanner(bool bVisible);
 
+	/** Helm view: crosshair and throttle shown, group cards hidden */
+	UFUNCTION(BlueprintCallable, Category="HUD")
+	void SetHelmMode(bool bHelm);
+
+	UFUNCTION(BlueprintCallable, Category="HUD")
+	void SetThrottle(float Throttle);
+
+	UPROPERTY(BlueprintReadOnly, Category="HUD", meta=(BindWidgetOptional))
+	TObjectPtr<UWidget> HelmPanel;
+
+	UPROPERTY(BlueprintReadOnly, Category="HUD", meta=(BindWidgetOptional))
+	TObjectPtr<UWidget> Crosshair;
+
+	UPROPERTY(BlueprintReadOnly, Category="HUD", meta=(BindWidgetOptional))
+	TObjectPtr<UProgressBar> ThrottleBar;
+
+	UPROPERTY(BlueprintReadOnly, Category="HUD", meta=(BindWidgetOptional))
+	TObjectPtr<UWidget> GroupCards;
+
+	bool bHelmMode = false;
+
 	/** Adds "{SpeakerName}: {Text}" to the comms log and scrolls to it */
 	UFUNCTION(BlueprintCallable, Category="HUD")
 	void Log(E_Speaker Speaker, const FText& Text);

@@ -1,9 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaShipBase.h"
+#include "AetheriaAudio.h"
+#include "Components/AudioComponent.h"
 #include "AetheriaBeamVFX.h"
 #include "AetheriaGameInstance.h"
+#include "AetheriaCombatManager.h"
+#include "AetheriaMissile.h"
+#include "AetheriaPace.h"
 #include "AetheriaShipBar.h"
+#include "AetheriaTacticalController.h"
 #include "AetheriaWeaponVFX.h"
 #include "Aetheria.h"
 #include "Components/ArrowComponent.h"
@@ -13,10 +19,15 @@
 #include "Components/WidgetComponent.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/World.h"
+#include "Camera/CameraShakeBase.h"
+#include "GameFramework/PlayerController.h"
 #include "EngineUtils.h"
 #include "GameFramework/DamageType.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -85,6 +96,13 @@ AAetheriaShipBase::AAetheriaShipBase()
 
 void AAetheriaShipBase::BeginPlay()
 {
+	MoveSpeed *= AetheriaPace::Move;
+	TurnSpeed *= AetheriaPace::Turn;
+	FireInterval *= AetheriaPace::Fire;
+	BoltSpeed *= AetheriaPace::Bolt;
+	MaxHull *= AetheriaPace::Durability;
+	MaxShield *= AetheriaPace::Durability;
+
 	Super::BeginPlay();
 
 	Hull = MaxHull;
@@ -124,6 +142,26 @@ void AAetheriaShipBase::BeginPlay()
 	{
 		Bar->SetOwnerShip(this);
 	}
+
+	// the drive: bigger hulls rumble lower; static emplacements have none
+	if (MoveSpeed > 0.0f)
+	{
+		const float Pitch = FMath::Clamp(1.45f - MaxHull / 6000.0f, 0.55f, 1.4f);
+		EngineAudio = AetheriaAudio::Loop(this, TEXT("S_Engine_Loop"), RootComponent, AetheriaAudio::ERange::Engine,
+			0.25f, Pitch * FMath::FRandRange(0.97f, 1.03f));
+
+		// the drive's wake, streaming from the stern
+		if (EngineTrailFX)
+		{
+			const float Radius = Collision ? Collision->GetScaledSphereRadius() : 100.0f;
+			if (UNiagaraComponent* Trail = UNiagaraFunctionLibrary::SpawnSystemAttached(EngineTrailFX, RootComponent, NAME_None,
+				FVector(-Radius * 0.9f, 0.0f, 0.0f), FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false, true,
+				ENCPoolMethod::None))
+			{
+				Trail->SetRelativeScale3D(FVector(VFXScale * FMath::Max(0.1f, Radius / 100.0f)));
+			}
+		}
+	}
 }
 
 void AAetheriaShipBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -136,8 +174,19 @@ void AAetheriaShipBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (bIsDead || !CanManeuver())
+	if (bIsDead)
 	{
+		return;
+	}
+	MissileTick(DeltaSeconds);
+	PointDefenseTick(DeltaSeconds);
+	if (!CanManeuver())
+	{
+		return;
+	}
+	if (bHelmControlled)
+	{
+		HelmMove(DeltaSeconds);
 		return;
 	}
 
@@ -272,6 +321,16 @@ void AAetheriaShipBase::FireTick()
 		return;
 	}
 
+	// at the helm the guns answer the trigger, not the targeting computer
+	if (bHelmControlled)
+	{
+		if (bHelmFiring)
+		{
+			FireAtPoint(HelmAim);
+		}
+		return;
+	}
+
 	AAetheriaShipBase* Target = nullptr;
 	if (AttackTarget && AttackTarget->IsAlive()
 		&& FVector::Dist2D(GetActorLocation(), AttackTarget->GetActorLocation()) <= WeaponRange)
@@ -290,6 +349,35 @@ void AAetheriaShipBase::FireTick()
 
 	UGameplayStatics::ApplyDamage(Target, WeaponDamage * DamageMultiplier, nullptr, this, UDamageType::StaticClass());
 	FireBolt(Target, BoltWidth);
+	++ShotsFired;
+}
+
+namespace AetheriaHitFX
+{
+	constexpr float MinGap = 0.12f;
+	TMap<TWeakObjectPtr<const AActor>, float> LastShown;
+
+	/** True at most once per MinGap per ship; forgets ships that are gone. */
+	bool Due(const AActor* Ship, float Now)
+	{
+		if (LastShown.Num() > 256)
+		{
+			for (auto It = LastShown.CreateIterator(); It; ++It)
+			{
+				if (!It.Key().IsValid())
+				{
+					It.RemoveCurrent();
+				}
+			}
+		}
+		float& Last = LastShown.FindOrAdd(Ship, -1.0e6f);
+		if (Now >= Last && Now - Last < MinGap)
+		{
+			return false;
+		}
+		Last = Now;
+		return true;
+	}
 }
 
 float AAetheriaShipBase::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
@@ -309,6 +397,40 @@ float AAetheriaShipBase::TakeDamage(float DamageAmount, const FDamageEvent& Dama
 
 	OnDamaged(Amount);
 	OnShipDamaged.Broadcast(this);
+	const FVector ImpactPoint = DamageCauser
+		? GetActorLocation() + (DamageCauser->GetActorLocation() - GetActorLocation()).GetSafeNormal() * Collision->GetScaledSphereRadius() * 0.8f
+		: GetActorLocation();
+	// one flare or burst per ship at a time, however fast the bolts land
+	if (AetheriaHitFX::Due(this, GetGameTime()))
+	{
+		if (Absorbed > 0.0f && ShieldHitFX)
+		{
+			// the barrier flares where it took the shot, in the ship's own colour: crystal cyan for the fleet
+			const FLinearColor Barrier = Faction == E_Faction::Player ? FLinearColor(0.3f, 0.85f, 1.0f) : TracerColor;
+			const float Scale = 0.35f * VFXScale * FMath::Max(0.1f, Collision->GetScaledSphereRadius() / 100.0f);
+			if (UNiagaraComponent* Flare = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ShieldHitFX, ImpactPoint,
+				(ImpactPoint - GetActorLocation()).Rotation(), FVector(FMath::Min(Scale, 2.5f)), true, false, ENCPoolMethod::AutoRelease))
+			{
+				Flare->SetVariableLinearColor(TEXT("Color"), Barrier);
+				Flare->Activate(true);
+			}
+		}
+		if (Amount > Absorbed)
+		{
+			SpawnShipFX(HitFX, ImpactPoint);         // sparks off the hull
+		}
+	}
+
+	// once the hull is badly holed she trails smoke and fire until the end
+	if (!SmokeComponent && DamageSmokeFX && Hull > 0.0f && Hull < MaxHull * 0.4f)
+	{
+		SmokeComponent = UNiagaraFunctionLibrary::SpawnSystemAttached(DamageSmokeFX, RootComponent, NAME_None,
+			FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, false, true, ENCPoolMethod::None);
+		if (SmokeComponent)
+		{
+			SmokeComponent->SetRelativeScale3D(FVector(VFXScale * FMath::Max(0.1f, Collision->GetScaledSphereRadius() / 100.0f)));
+		}
+	}
 
 	if (Hull <= 0.0f)
 	{
@@ -317,11 +439,63 @@ float AAetheriaShipBase::TakeDamage(float DamageAmount, const FDamageEvent& Dama
 	return Amount;
 }
 
+void AAetheriaShipBase::SpawnShipFX(UNiagaraSystem* System, const FVector& Location) const
+{
+	UWorld* World = GetWorld();
+	if (!System || !World)
+	{
+		return;
+	}
+	const float Scale = VFXScale * FMath::Max(0.1f, Collision ? Collision->GetScaledSphereRadius() / 100.0f : 1.0f);
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Location, GetActorRotation(), FVector(Scale),
+		true, true, ENCPoolMethod::AutoRelease);
+}
+
 void AAetheriaShipBase::RegenTick()
 {
 	if (!bIsDead && GetGameTime() - LastHitTime >= ShieldRegenDelay)
 	{
 		Shield = FMath::Min(MaxShield, Shield + ShieldRegenPerSec * 0.25f);
+	}
+}
+
+namespace AetheriaShipFX
+{
+	constexpr float ShakeRadius = 6000.0f;
+	constexpr float CommandViewShake = 0.4f;
+
+	/** Shakes each local player's camera by how close its view focus is to the blast: full at the helm, softer
+	 *  from the overhead command view. */
+	void ShakeNearbyCameras(const AAetheriaShipBase* Ship)
+	{
+		UWorld* World = Ship->GetWorld();
+		if (!World || !Ship->ImpactShake)
+		{
+			return;
+		}
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* PC = It->Get();
+			if (!PC || !PC->IsLocalController())
+			{
+				continue;
+			}
+			const APawn* Focus = PC->GetPawn();
+			const AAetheriaTacticalController* Tactical = Cast<AAetheriaTacticalController>(PC);
+			const AActor* Centre = (Tactical && Tactical->IsAtHelm()) ? static_cast<const AActor*>(AAetheriaShipBase::FindFlagship(Ship)) : static_cast<const AActor*>(Focus);
+			if (!Centre)
+			{
+				continue;
+			}
+			const float Distance = FVector::Dist2D(Centre->GetActorLocation(), Ship->GetActorLocation());
+			if (Distance >= ShakeRadius)
+			{
+				continue;
+			}
+			const float Scale = (1.0f - Distance / ShakeRadius) * ((Tactical && Tactical->IsAtHelm()) ? 1.0f : CommandViewShake)
+				* FMath::Clamp(Ship->VFXScale, 0.25f, 2.0f);
+			PC->ClientStartCameraShake(Ship->ImpactShake, Scale);
+		}
 	}
 }
 
@@ -335,19 +509,52 @@ void AAetheriaShipBase::Die()
 	bIsDead = true;
 	Hull = 0.0f;
 	GetWorldTimerManager().ClearAllTimersForObject(this);
+	SpawnShipFX(DeathFX, GetActorLocation());
+	TArray<UNiagaraComponent*> Attached;
+	GetComponents(Attached);
+	for (UNiagaraComponent* Effect : Attached)
+	{
+		Effect->DeactivateImmediate();   // the wake and the smoke die with her (the hull is hidden at once)
+	}
+	if (bCapitalShip)
+	{
+		SpawnShipFX(ShockwaveFX, GetActorLocation());
+	}
+	AetheriaShipFX::ShakeNearbyCameras(this);
 	OnShipDestroyed.Broadcast(this);
+	if (bCapitalShip)
+	{
+		OnCapitalDestroyed.Broadcast(this);
+		if (AAetheriaCombatManager* Battle = Cast<AAetheriaCombatManager>(Manager))
+		{
+			Battle->OnCinematicEvent.Broadcast(this);
+		}
+	}
+
+	if (EngineAudio)
+	{
+		EngineAudio->FadeOut(0.3f, 0.0f);
+	}
+	AetheriaAudio::PlayAt(this, TEXT("S_Explosion_Ship"), GetActorLocation(), AetheriaAudio::ERange::Battle,
+		FMath::Clamp(0.55f + MaxHull / 8000.0f, 0.6f, 1.0f), FMath::FRandRange(0.9f, 1.08f), TEXT("Explosion"));
 
 	// fireball with a white-hot core and a few secondary bursts around the hull
 	const FVector Location = GetActorLocation();
 	const float Radius = Collision->GetScaledSphereRadius();
 	UWorld* World = GetWorld();
-	AAetheriaImpactFlash::Spawn(World, Location, FLinearColor(1.0f, 0.45f, 0.12f), Radius * 3.0f, 1.1f, 1500.0f);
-	AAetheriaImpactFlash::Spawn(World, Location, FLinearColor(1.0f, 0.9f, 0.75f), Radius * 1.4f, 0.45f, 800.0f);
-	for (int32 Burst = 0; Burst < 3; ++Burst)
+	// the fleet's hulls burn out in cold crystal light; everyone else's in fire
+	const bool bFleet = Faction == E_Faction::Player;
+	const FLinearColor Fireball = bFleet ? FLinearColor(0.25f, 0.85f, 1.0f) : FLinearColor(1.0f, 0.45f, 0.12f);
+	const FLinearColor Core = bFleet ? FLinearColor(0.85f, 0.97f, 1.0f) : FLinearColor(1.0f, 0.9f, 0.75f);
+	const FLinearColor Secondary = bFleet ? FLinearColor(0.4f, 0.75f, 1.0f) : FLinearColor(1.0f, 0.55f, 0.2f);
+	const float Size = FMath::Clamp(VFXScale, 0.5f, 3.0f);
+	AAetheriaImpactFlash::Spawn(World, Location, Fireball, Radius * 3.0f * Size, 1.1f, 1500.0f);
+	AAetheriaImpactFlash::Spawn(World, Location, Core, Radius * 1.4f * Size, 0.45f, 800.0f);
+	for (int32 Burst = 0; Burst < (bCapitalShip ? 6 : 3); ++Burst)
 	{
 		const FVector Offset = FMath::VRand() * Radius * FMath::FRandRange(0.4f, 0.9f);
 		AAetheriaImpactFlash::Spawn(World, Location + FVector(Offset.X, Offset.Y, Offset.Z * 0.3f),
-			FLinearColor(1.0f, 0.55f, 0.2f), Radius * FMath::FRandRange(0.8f, 1.4f), FMath::FRandRange(0.5f, 0.9f), 300.0f);
+			Secondary, Radius * FMath::FRandRange(0.8f, 1.4f) * Size, FMath::FRandRange(0.5f, 0.9f), 300.0f);
 	}
 
 	SetActorHiddenInGame(true);
@@ -392,6 +599,11 @@ void AAetheriaShipBase::FireBolt(const AActor* Target, float Width) const
 	if (Target)
 	{
 		AAetheriaLaserBolt::Spawn(GetWorld(), Muzzle->GetComponentLocation(), Target->GetActorLocation(), TracerColor, Width, BoltSpeed);
+		// the fleet's red bolts, the Tithe's green, the Severants' blue each have their own report
+		const TCHAR* Kind = Faction == E_Faction::Player ? TEXT("S_Blaster_Fleet")
+			: (Faction == E_Faction::VanceRemnant ? TEXT("S_Blaster_Tithe") : TEXT("S_Blaster_Severant"));
+		AetheriaAudio::PlayAt(this, AetheriaAudio::Variant(Kind, 3), Muzzle->GetComponentLocation(),
+			AetheriaAudio::ERange::Battle, 0.4f, FMath::FRandRange(0.94f, 1.06f), TEXT("Blaster"));
 	}
 }
 
@@ -428,4 +640,109 @@ float AAetheriaShipBase::GetGameTime() const
 {
 	const UWorld* World = GetWorld();
 	return World ? World->GetTimeSeconds() : 0.0f;
+}
+
+// ---- Epic battles (stubs until Task 2/3) ----
+void AAetheriaShipBase::FireAtPoint(const FVector& Point)
+{
+	if (bIsDead || !GetWorld())
+	{
+		return;
+	}
+	// the bolt flies to the crosshair, out to weapon range; a hostile near its path takes the hit
+	const FVector From = GetActorLocation();
+	FVector Aim(Point.X, Point.Y, From.Z);
+	if (FVector::Dist2D(From, Aim) > WeaponRange)
+	{
+		Aim = From + (Aim - From).GetSafeNormal2D() * WeaponRange;
+	}
+	AAetheriaShipBase* Hit = nullptr;
+	float Best = FMath::Square(450.0f);
+	for (TActorIterator<AAetheriaShipBase> It(GetWorld()); It; ++It)
+	{
+		if (*It != this && It->IsAlive() && IsHostileTo(*It))
+		{
+			const FVector Closest = FMath::ClosestPointOnSegment(It->GetActorLocation(), From, Aim);
+			const float D = FVector::DistSquared2D(Closest, It->GetActorLocation());
+			if (D < Best)
+			{
+				Best = D;
+				Hit = *It;
+			}
+		}
+	}
+	AAetheriaLaserBolt::Spawn(GetWorld(), Muzzle->GetComponentLocation(), Hit ? Hit->GetActorLocation() : Aim, TracerColor, BoltWidth, BoltSpeed);
+	if (Hit)
+	{
+		UGameplayStatics::ApplyDamage(Hit, WeaponDamage * DamageMultiplier, nullptr, this, UDamageType::StaticClass());
+	}
+	++ShotsFired;
+}
+
+void AAetheriaShipBase::HelmMove(float DeltaSeconds)
+{
+	FRotator Facing = GetActorRotation();
+	Facing.Yaw += FMath::Clamp(HelmTurn, -1.0f, 1.0f) * TurnSpeed * DeltaSeconds;
+	SetActorRotation(Facing);
+	const FVector Step = Facing.Vector().GetSafeNormal2D() * MoveSpeed * FMath::Clamp(HelmThrottle, 0.0f, 1.0f) * DeltaSeconds;
+	SetActorLocation(GetActorLocation() + Step);
+}
+
+void AAetheriaShipBase::MissileTick(float DeltaSeconds)
+{
+	SinceMissiles += DeltaSeconds;
+	if (MissileSalvo <= 0 || SinceMissiles < MissileInterval || !GetWorld())
+	{
+		return;
+	}
+	AAetheriaShipBase* Target = AttackTarget && AttackTarget->IsAlive() ? AttackTarget.Get() : FindNearestHostile(WeaponRange * 1.6f);
+	if (!Target)
+	{
+		return;
+	}
+	SinceMissiles = 0.0f;
+	UClass* Class = MissileClass ? MissileClass.Get() : AAetheriaMissile::StaticClass();
+	const FVector From = Muzzle->GetComponentLocation();
+	const float BaseYaw = (Target->GetActorLocation() - From).Rotation().Yaw;
+	for (int32 i = 0; i < MissileSalvo; ++i)
+	{
+		const float Spread = MissileSalvo > 1 ? FMath::Lerp(-15.0f, 15.0f, float(i) / float(MissileSalvo - 1)) : 0.0f;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AAetheriaMissile* Missile = GetWorld()->SpawnActor<AAetheriaMissile>(Class, From, FRotator(0.0f, BaseYaw + Spread, 0.0f), Params))
+		{
+			Missile->Launch(this, Target, MissileDamage * DamageMultiplier);
+			Missile->SetActorRotation(FRotator(0.0f, BaseYaw + Spread, 0.0f)); // fan out, then home in
+		}
+	}
+}
+
+void AAetheriaShipBase::PointDefenseTick(float DeltaSeconds)
+{
+	SincePointDefense += DeltaSeconds;
+	if (PointDefenseRange <= 0.0f || SincePointDefense < PointDefenseInterval || !GetWorld())
+	{
+		return;
+	}
+	AAetheriaMissile* Nearest = nullptr;
+	float Best = FMath::Square(PointDefenseRange);
+	for (TActorIterator<AAetheriaMissile> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsActorBeingDestroyed() && It->IsHostileTo(this))
+		{
+			const float D = FVector::DistSquared2D(GetActorLocation(), It->GetActorLocation());
+			if (D <= Best)
+			{
+				Best = D;
+				Nearest = *It;
+			}
+		}
+	}
+	if (Nearest)
+	{
+		SincePointDefense = 0.0f;
+		const FLinearColor Tracer = Faction == E_Faction::Player ? FLinearColor(0.55f, 0.95f, 1.0f) : FLinearColor(1.0f, 0.5f, 0.2f);
+		AAetheriaLaserBolt::Spawn(GetWorld(), Muzzle->GetComponentLocation(), Nearest->GetActorLocation(), Tracer, 5.0f, 30000.0f);
+		Nearest->Intercept();
+	}
 }

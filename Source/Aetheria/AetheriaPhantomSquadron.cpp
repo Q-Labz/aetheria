@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaPhantomSquadron.h"
+#include "AetheriaPace.h"
 #include "AetheriaGameInstance.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SphereComponent.h"
@@ -8,6 +9,8 @@
 
 AAetheriaPhantomSquadron::AAetheriaPhantomSquadron()
 {
+	PointDefenseRange = 600.0f;
+	PointDefenseInterval = 0.4f;
 	DisplayName = FText::FromString(TEXT("Phantom Squadron"));
 
 	MoveSpeed = 1000.0f;
@@ -52,6 +55,7 @@ void AAetheriaPhantomSquadron::BeginPlay()
 	}
 
 	Super::BeginPlay();
+	HullPerShip *= AetheriaPace::Durability; // the base scaled MaxHull; ships lost stays hull / share
 	BuildFormation(GetAliveShips());
 }
 

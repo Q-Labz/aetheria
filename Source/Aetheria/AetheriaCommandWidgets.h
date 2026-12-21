@@ -168,6 +168,7 @@ protected:
 // ---------------------------------------------------------------------------------------------
 
 class UAetheriaStarMap;
+class AAetheriaStarChartHolo;
 
 /** A star on the map. WBP_NodeButton is a Blueprint child. */
 UCLASS(Abstract, Blueprintable)
@@ -233,6 +234,7 @@ protected:
 	virtual void BuildDefaultLayout() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
@@ -247,6 +249,10 @@ protected:
 	UFUNCTION() void HandleOrderSeeds();
 	UFUNCTION() void HandleOrderRefit();
 	UFUNCTION() void HandleOrderSpire();
+	/** The hologram chart over the holotable: clicks select, hovers are its own */
+	UFUNCTION() void HandleCrew();
+	UFUNCTION() void HandleHoloStarClicked(FName NodeID);
+	UFUNCTION() void HandleHoloStarHovered(FName NodeID);
 	void Order(FName Kind);
 
 	void ShowToast(const FText& Text, float Seconds);
@@ -254,6 +260,13 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
 	TObjectPtr<UCanvasPanel> MapCanvas;
+
+	/** The hologram this map drives, when the level has one; the 2D chart is hidden then */
+	TWeakObjectPtr<AAetheriaStarChartHolo> Holo;
+	/** Seconds since the map opened, for the panel's slide-in */
+	float OpenTime = 0.0f;
+	/** Readout values as last shown, so new ones tick toward their target */
+	TMap<FName, float> ShownNumbers;
 
 	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> NodeTitle;
@@ -275,6 +288,13 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> AdvisorBark;
+
+	/** "Landing available: ..." for the selected star */
+	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> LandingLine;
+
+	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
+	TObjectPtr<UButton> CrewButton;
 
 	UPROPERTY(BlueprintReadOnly, Category="Star Map", meta=(BindWidgetOptional))
 	TObjectPtr<UButton> LeapButton;

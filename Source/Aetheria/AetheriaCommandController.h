@@ -13,6 +13,7 @@ class UAetheriaGameInstance;
 class UAetheriaCaptainCreation;
 class UAetheriaDialogue;
 class UAetheriaStarMap;
+class UAetheriaSurfaceOffer;
 class UAetheriaCouncil;
 class UAetheriaSliceEnd;
 class AAetheriaBridgeDirector;
@@ -46,6 +47,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category="Screens")
 	TSoftClassPtr<UAetheriaSliceEnd> SliceEndClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="Screens")
+	TSoftClassPtr<UAetheriaSurfaceOffer> SurfaceOfferClass;
 
 	UPROPERTY(EditDefaultsOnly, Category="Data")
 	TSoftObjectPtr<UDataTable> SequencesTable;
@@ -83,6 +87,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void ShowStarMap();
 
+	/** Whether the campaign is at rest: nothing queued on the controller and no battle pending (the only state a load restores exactly) */
+	UFUNCTION(BlueprintPure, Category="Save")
+	bool IsIdleForSave() const;
+
+	/** Saves the campaign if it is at rest; called whenever the star map comes up */
+	UFUNCTION(BlueprintCallable, Category="Save")
+	void AutosaveIfIdle();
+
 	/** Plays a DT_Sequences row, then continues with AfterKey */
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void PlaySequence(FName Row, FName AfterKey);
@@ -115,6 +127,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Act VII")
 	void StartActVII();
 
+	/** Carry the campaign into a data-driven act and reload the command level */
+	UFUNCTION(BlueprintCallable, Category="Act VII")
+	void StartAct(int32 Act);
+
+	/** From an end screen: the act after the current one (Act VII after the slice) */
+	UFUNCTION(BlueprintCallable, Category="Act VII")
+	void StartNextAct();
+
 	/** Arrival at a node of a data-driven act: its arrival sequence, then its councils in order */
 	UFUNCTION(BlueprintCallable, Category="Act VII")
 	void RunNode(FName Node);
@@ -129,6 +149,30 @@ public:
 
 	/** Called by a data council when the Captain decides */
 	void OnCouncilChosen(FName Council, const FS_CouncilOption& Opt);
+
+	/** The crew roster: bands, bonds and the talks on offer */
+	UFUNCTION(BlueprintCallable, Category="Crew")
+	void ShowCrewRoster();
+
+	/** The distress call picked up at this star: Vex reports it, then the answer / hold course offer */
+	UFUNCTION(BlueprintCallable, Category="Rescue")
+	void ShowDistressCall();
+
+	/** Holds a talk (DT_CrewTalks row) as its council; the flow returns to the star map after it */
+	UFUNCTION(BlueprintCallable, Category="Crew")
+	void OpenCrewTalk(FName Talk);
+
+	/** Ground mission offer: autosave, landing sequence, then Go down / Pull back */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void ShowSurfaceOffer(FName Mission);
+
+	/** The Captain's answer to the offer */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void ResolveSurfaceOffer(bool bGoDown);
+
+	/** Back from a ground mission: debrief, then the node continues */
+	UFUNCTION(BlueprintCallable, Category="Surface")
+	void ReturnFromSurface();
 
 	/** Focuses Widget for keyboard input, or the viewport when null */
 	void FocusWidget(UUserWidget* Widget);
@@ -162,8 +206,14 @@ protected:
 	/** Back on the bridge after a data-act battle */
 	void AfterDataBattle();
 
-	/** The act's ending: the second revelation by leaning, then the report and the end screen */
+	/** After a won battle's debrief: the sequence its BackgroundAftermath names for the Captain's background */
+	FName PendingAftermath;
+
+	/** The act's ending: Act VII plays the second revelation by leaning first; then the report and the end screen */
 	void PlayActEnd();
+
+	/** The act-end mission report, built from the campaign state, then the end screen */
+	void PlayActReport();
 
 	/** Points the view at the level's camera tagged CommandCamera */
 	void UseCommandCamera();

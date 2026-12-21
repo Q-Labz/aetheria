@@ -4,7 +4,7 @@
     "Lines": [
       {
         "Speaker": "Narrator",
-        "Text": "ACT VII — THE CINDER ARCHIVE. Fleet Log: the Ember Relay holds station. The Beacon's second layer carried Severant command glyphs.",
+        "Text": "ACT VII \u2014 THE CINDER ARCHIVE. Fleet Log: the Ember Relay holds station. The Beacon's second layer carried Severant command glyphs.",
         "BackgroundOverride": {},
         "RequiredFlag": "None"
       },
@@ -346,6 +346,177 @@
       {
         "Speaker": "VexAI",
         "Text": "The record ends on the Listener's first message, which no Precursor could translate. It is not a call for help, Captain. Nor a threat. It is a question.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "VaultOfRecords_Landing",
+    "Lines": [
+      {
+        "Speaker": "VexAI",
+        "Text": "Captain, the core record can be read from orbit. The lattice cannot. The shaft walls hold older records, sealed in glass, and no relay reaches them.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Lyra",
+        "Text": "Archive sentries still hold the shaft. Severant defences, automated, and awake. A landing party would meet them.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The core also reads cleaner on site. I advise a descent; the risk is real. The decision is yours, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "VaultOfRecords_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "Landing party recovered. The gallery is open behind us, and every sentry in it saw us come.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The record is aboard, Captain, with the lattice entries you scanned. The Archive will remember how we entered.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "VaultOfRecords_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "Landing party recovered. We came and went through the maintenance lattice; the sentries never fully woke.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The record is aboard, Captain, with the lattice entries you scanned. The Archive did not see us take it.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "AshfallConvoy_Landing",
+    "Lines": [
+      {
+        "Speaker": "Cormaker",
+        "Text": "The convoy is down on the plain below the storms, Captain. Whatever we decide about its salvage, someone should see it first.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "ArisThorne",
+        "Text": "Its dead have waited an age. A landing party could bring back their records.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "The ash will hide a shuttle. Wardens still walk the wrecks. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "AshfallConvoy_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "Cormaker",
+        "Text": "Wardens down and records aboard. The convoy is ours to decide now, Captain.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "ArisThorne",
+        "Text": "We found their names. I will see they reach the Quiet Hollow.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "AshfallConvoy_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "ArisThorne",
+        "Text": "The wardens never saw us, Captain. We left the convoy as we found it, and brought back its names.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Cormaker",
+        "Text": "Clean work.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "GlassSeaYard_Landing",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "Captain, the glass sings here. Under it is the yard the Choir drowned to stop the Answerers.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "NixNull",
+        "Text": "Something down there is still transmitting. Low and patient. Answerer protocol.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "VexAI",
+        "Text": "A fissure reaches the yard's spire. Automata guard it. The decision is yours.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "GlassSeaYard_Debrief_Fought",
+    "Lines": [
+      {
+        "Speaker": "NixNull",
+        "Text": "The automata are quiet now, Captain. Their logs are aboard.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "Lyra",
+        "Text": "The glass remembers that fight. So will I.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      }
+    ]
+  },
+  {
+    "Name": "GlassSeaYard_Debrief_Quiet",
+    "Lines": [
+      {
+        "Speaker": "Lyra",
+        "Text": "We passed the automata unseen, Captain. The yard's record is aboard.",
+        "BackgroundOverride": {},
+        "RequiredFlag": "None"
+      },
+      {
+        "Speaker": "NixNull",
+        "Text": "Patient machines. Still waiting for orders no one will give.",
         "BackgroundOverride": {},
         "RequiredFlag": "None"
       }

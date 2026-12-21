@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCommandWidgets.h"
+#include "AetheriaStarChartHolo.h"
 #include "AetheriaCommandController.h"
 #include "AetheriaGameInstance.h"
 #include "AetheriaUI.h"
@@ -17,12 +18,14 @@
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/ScrollBox.h"
 #include "Components/VerticalBox.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Rendering/DrawElements.h"
 #include "TimerManager.h"
+#include "AetheriaAudio.h"
 #include "Widgets/Layout/Anchors.h"
 
 using namespace AetheriaUI;
@@ -309,6 +312,7 @@ FReply UAetheriaDialogue::NativeOnKeyDown(const FGeometry& InGeometry, const FKe
 
 void UAetheriaDialogue::HandleContinue()
 {
+	AetheriaAudio::PlayUI(this, TEXT("S_UI_Click"), 0.5f);
 	Continue();
 }
 
@@ -422,6 +426,7 @@ void UAetheriaNodeButton::SetState(bool bIsCurrent, bool bIsSelected)
 
 void UAetheriaNodeButton::HandleClicked()
 {
+	AetheriaAudio::PlayUI(this, TEXT("S_UI_Click"), 0.5f);
 	if (ParentMap)
 	{
 		ParentMap->SelectNode(NodeID);
@@ -480,7 +485,9 @@ void UAetheriaStarMap::BuildDefaultLayout()
 	RuptureWarning = MakeText(WidgetTree, TEXT("RuptureWarning"), FString(), 13, Red, true);
 	AddToBox(Box, RuptureWarning, FMargin(0.0f, 4.0f));
 	AdvisorBark = MakeText(WidgetTree, TEXT("AdvisorBark"), FString(), 13, Amber, true);
-	AddToBox(Box, AdvisorBark, FMargin(0.0f, 10.0f, 0.0f, 16.0f));
+	AddToBox(Box, AdvisorBark, FMargin(0.0f, 10.0f, 0.0f, 6.0f));
+	LandingLine = MakeText(WidgetTree, TEXT("LandingLine"), FString(), 13, Cyan, true);
+	AddToBox(Box, LandingLine, FMargin(0.0f, 0.0f, 0.0f, 10.0f));
 
 	LeapButton = MakeButton(WidgetTree, TEXT("LeapButton"), TEXT("EXECUTE STELLAR LEAP"), 14);
 	ChartButton = MakeButton(WidgetTree, TEXT("ChartButton"), TEXT("LYRA: CHART ROUTE"));
@@ -488,7 +495,8 @@ void UAetheriaStarMap::BuildDefaultLayout()
 	HoldButton = MakeButton(WidgetTree, TEXT("HoldButton"), TEXT("HOLD STATION (−10 / Pursuit +1)"));
 	RecalButton = MakeButton(WidgetTree, TEXT("RecalButton"), TEXT("SPIRE RECALIBRATION (−40)"));
 	TreatButton = MakeButton(WidgetTree, TEXT("TreatButton"), TEXT("DR. THORNE: TREAT INJURED"));
-	for (UButton* Button : { LeapButton.Get(), ChartButton.Get(), VentButton.Get(), HoldButton.Get(), RecalButton.Get(), TreatButton.Get() })
+	CrewButton = MakeButton(WidgetTree, TEXT("CrewButton"), TEXT("THE CREW"));
+	for (UButton* Button : { LeapButton.Get(), ChartButton.Get(), VentButton.Get(), HoldButton.Get(), RecalButton.Get(), TreatButton.Get(), CrewButton.Get() })
 	{
 		AddToBox(Box, Button, FMargin(0.0f, 3.0f));
 	}
@@ -544,6 +552,16 @@ void UAetheriaStarMap::NativeConstruct()
 		return;
 	}
 
+	// the hologram over the holotable is the chart when the level has one; the flat chart stays as the fallback
+	Holo = AAetheriaStarChartHolo::Find(this);
+	if (Holo.IsValid())
+	{
+		SetShown(MapCanvas ? MapCanvas->GetParent() : nullptr, false);
+		Holo->OnStarClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleHoloStarClicked);
+		Holo->OnStarHovered.AddUniqueDynamic(this, &UAetheriaStarMap::HandleHoloStarHovered);
+	}
+	OpenTime = 0.0f;
+
 	// one button per star, placed at its chart position
 	NodeButtons.Reset();
 	NodePositions.Reset();
@@ -574,6 +592,7 @@ void UAetheriaStarMap::NativeConstruct()
 	if (HoldButton) { HoldButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleHold); }
 	if (RecalButton) { RecalButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleRecalibrate); }
 	if (TreatButton) { TreatButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleTreat); }
+	if (CrewButton) { CrewButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleCrew); }
 	if (OrderBioGelButton) { OrderBioGelButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleOrderBioGel); }
 	if (OrderSeedsButton) { OrderSeedsButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleOrderSeeds); }
 	if (OrderRefitButton) { OrderRefitButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleOrderRefit); }
@@ -585,6 +604,11 @@ void UAetheriaStarMap::NativeConstruct()
 
 void UAetheriaStarMap::NativeDestruct()
 {
+	if (Holo.IsValid())
+	{
+		Holo->OnStarClicked.RemoveDynamic(this, &UAetheriaStarMap::HandleHoloStarClicked);
+		Holo->OnStarHovered.RemoveDynamic(this, &UAetheriaStarMap::HandleHoloStarHovered);
+	}
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
 		GI->OnCampaignStateChanged.RemoveDynamic(this, &UAetheriaStarMap::HandleStateChanged);
@@ -637,6 +661,14 @@ void UAetheriaStarMap::Refresh()
 		{
 			NodeDesc->SetText(Node->Description);
 		}
+	}
+	if (LandingLine)
+	{
+		const FName Landing = GI->LandingAvailable(Shown);
+		const FS_SurfaceMission* Mission = Landing.IsNone() ? nullptr : GI->GetSurfaceMission(Landing);
+		const TCHAR* Kind = !Mission ? TEXT("") : Mission->bRescue ? TEXT("DISTRESS CALL") : Landing == GI->OpenRescue ? TEXT("PERSONAL MISSION")
+			: Mission->bSideQuest ? TEXT("SIDE LANDING AVAILABLE") : TEXT("LANDING AVAILABLE");
+		LandingLine->SetText(Mission ? FText::FromString(FString::Printf(TEXT("%s: %s"), Kind, *Mission->Title.ToString())) : FText::GetEmpty());
 	}
 
 	float Cost = 0.0f, Projected = GI->Instability;
@@ -693,6 +725,14 @@ void UAetheriaStarMap::Refresh()
 		SetShown(RuptureWarning, false);
 	}
 
+	// the hologram mirrors the choice: selection ring, filled to the projected instability, red on overflow
+	if (Holo.IsValid())
+	{
+		Holo->SetCurrent(GI->CurrentNode);
+		Holo->SetSelected(bHasDestination ? SelectedNode : NAME_None);
+		Holo->SetProjected(bFound ? Projected / 100.0f : 0.0f, bFound && bWillOverflow);
+	}
+
 	// crew advise; the Captain decides
 	FString Bark;
 	if (!bHasDestination || !bFound)
@@ -718,14 +758,22 @@ void UAetheriaStarMap::Refresh()
 	SetText(AdvisorBark, Bark);
 
 	// bars
+	// the bars slide to new values in NativeTick; first refresh snaps
+	ShownNumbers.Add(TEXT("InstabilityTarget"), GI->Instability);
+	ShownNumbers.Add(TEXT("ProjectedTarget"), FMath::Min(Projected, 100.0f));
+	if (!ShownNumbers.Contains(TEXT("Instability")))
+	{
+		ShownNumbers.Add(TEXT("Instability"), GI->Instability);
+		ShownNumbers.Add(TEXT("Projected"), FMath::Min(Projected, 100.0f));
+	}
 	if (InstabilityBar)
 	{
-		InstabilityBar->SetPercent(GI->Instability / 100.0f);
+		InstabilityBar->SetPercent(ShownNumbers[TEXT("Instability")] / 100.0f);
 		InstabilityBar->SetFillColorAndOpacity(InstabilityColor(GI->Instability));
 	}
 	if (ProjectedBar)
 	{
-		ProjectedBar->SetPercent(FMath::Min(Projected, 100.0f) / 100.0f);
+		ProjectedBar->SetPercent(ShownNumbers[TEXT("Projected")] / 100.0f);
 		FLinearColor Ghost = InstabilityColor(Projected);
 		Ghost.A = 0.35f;
 		ProjectedBar->SetFillColorAndOpacity(Ghost);
@@ -799,7 +847,7 @@ int32 UAetheriaStarMap::NativePaint(const FPaintArgs& Args, const FGeometry& All
 
 	const UAetheriaGameInstance* GI = GetAetheriaGameInstance();
 	const UDataTable* Routes = GI ? GI->GetLeapRoutes() : nullptr;
-	if (!Routes || !MapCanvas)
+	if (!Routes || !MapCanvas || Holo.IsValid())
 	{
 		return MaxLayer;
 	}
@@ -865,9 +913,24 @@ void UAetheriaStarMap::HandleLeap()
 	}
 
 	SetBusy(true);
-	SetShown(FlashOverlay, true);
+	AetheriaAudio::PlayUI(this, TEXT("M_Sting_Leap"), 0.8f);
 	FTimerManager& Timers = GetWorld()->GetTimerManager();
-	Timers.SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetShown(FlashOverlay, false); }), 0.6f, false);
+	if (Holo.IsValid())
+	{
+		// the chart folds toward the destination first; the white flash lands as it peaks
+		Holo->SetInteractive(false);
+		Holo->PlayLeap(SelectedNode, 1.5f);
+		Timers.SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			SetShown(FlashOverlay, true);
+			GetWorld()->GetTimerManager().SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetShown(FlashOverlay, false); }), 0.6f, false);
+		}), 1.2f, false);
+	}
+	else
+	{
+		SetShown(FlashOverlay, true);
+		Timers.SetTimer(FlashTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetShown(FlashOverlay, false); }), 0.6f, false);
+	}
 
 	const E_Encounter Encounter = GI->ExecuteLeap(SelectedNode);
 	SelectedNode = NAME_None;
@@ -879,7 +942,9 @@ void UAetheriaStarMap::HandleLeap()
 
 	Timers.SetTimer(ArriveTimer, FTimerDelegate::CreateWeakLambda(this, [this, Encounter]()
 	{
-		bBusy = false;
+		// with the hologram, this map is always replaced or covered after arrival (a fresh star map, a dialogue,
+		// a council, another level): staying busy keeps the hologram from taking hover under whatever comes next
+		bBusy = !Holo.IsValid() ? false : true;
 		if (AAetheriaCommandController* PC = GetCommandController())
 		{
 			PC->OnArrive(Encounter);
@@ -985,6 +1050,7 @@ void UAetheriaOptionButton::Setup(const FS_CouncilOption& InOption, UAetheriaCou
 
 void UAetheriaOptionButton::HandleClicked()
 {
+	AetheriaAudio::PlayUI(this, TEXT("S_UI_Click"), 0.6f);
 	if (ParentCouncil)
 	{
 		ParentCouncil->ChooseOption(Option);
@@ -1077,6 +1143,7 @@ void UAetheriaCouncil::SetupDef(FName InCouncilDef)
 void UAetheriaCouncil::NativeConstruct()
 {
 	Super::NativeConstruct();
+	AetheriaAudio::PlayUI(this, TEXT("M_Sting_Council"), 0.7f);
 
 	if (OptionButtonClass.IsNull())
 	{
@@ -1100,8 +1167,7 @@ void UAetheriaCouncil::Populate()
 		Situation = Def->Situation.ToString();
 		for (const FS_Counsel& Entry : Def->Counsel)
 		{
-			if ((!Entry.RequiredFlag.IsNone() && !GI->StoryFlags.Contains(Entry.RequiredFlag))
-				|| (!Entry.ForbiddenFlag.IsNone() && GI->StoryFlags.Contains(Entry.ForbiddenFlag)))
+			if (!GI->HasFlag(Entry.RequiredFlag) || (!Entry.ForbiddenFlag.IsNone() && GI->HasFlag(Entry.ForbiddenFlag)))
 			{
 				continue;
 			}
@@ -1190,8 +1256,11 @@ void UAetheriaSliceEnd::BuildDefaultLayout()
 
 	TitleText = MakeText(WidgetTree, TEXT("TitleText"), TEXT("END OF VERTICAL SLICE — ACT VI: THE FAR SHORE"), 22, Cyan, true);
 	AddToBox(Box, TitleText, FMargin(0.0f, 0.0f, 0.0f, 16.0f));
+	// the summary grows with every act: it scrolls, so the buttons below always stay inside the panel
+	UScrollBox* SummaryScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("SummaryScroll"));
 	SummaryText = MakeText(WidgetTree, TEXT("SummaryText"), FString(), 15, TextColor, true);
-	AddToBox(Box, SummaryText, FMargin(0.0f), true);
+	SummaryScroll->AddChild(SummaryText);
+	AddToBox(Box, SummaryScroll, FMargin(0.0f), true);
 
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Buttons"));
 	ContinueButton = MakeButton(WidgetTree, TEXT("ContinueButton"), TEXT("CONTINUE: ACT VII — THE CINDER ARCHIVE"), 15);
@@ -1206,20 +1275,28 @@ void UAetheriaSliceEnd::BuildDefaultLayout()
 void UAetheriaSliceEnd::NativeConstruct()
 {
 	Super::NativeConstruct();
+	AetheriaAudio::PlayUI(this, TEXT("M_Sting_ActEnd"), 0.8f);
 
 	if (NewCommandButton) { NewCommandButton->OnClicked.AddUniqueDynamic(this, &UAetheriaSliceEnd::HandleNewCommand); }
 	if (QuitButton) { QuitButton->OnClicked.AddUniqueDynamic(this, &UAetheriaSliceEnd::HandleQuit); }
 	if (ContinueButton) { ContinueButton->OnClicked.AddUniqueDynamic(this, &UAetheriaSliceEnd::HandleContinue); }
 
 	const UAetheriaGameInstance* GI = GetAetheriaGameInstance();
-	SetShown(ContinueButton, GI && GI->CurrentAct < 7);
+	const int32 NextAct = GI ? (GI->CurrentAct < 7 ? 7 : GI->CurrentAct + 1) : 7;
+	SetShown(ContinueButton, GI && GI->HasActData(NextAct));
+	if (UTextBlock* ContinueLabel = ContinueButton ? Cast<UTextBlock>(ContinueButton->GetContent()) : nullptr)
+	{
+		ContinueLabel->SetText(FText::FromString(FString::Printf(TEXT("CONTINUE: ACT %s — %s"),
+			*UAetheriaGameInstance::ActNumeral(NextAct), *UAetheriaGameInstance::ActTitle(NextAct).ToUpper())));
+	}
 	if (!GI || !SummaryText)
 	{
 		return;
 	}
 	if (GI->CurrentAct >= 7 && TitleText)
 	{
-		TitleText->SetText(FText::FromString(TEXT("END OF ACT VII — THE CINDER ARCHIVE")));
+		TitleText->SetText(FText::FromString(FString::Printf(TEXT("END OF ACT %s — %s"),
+			*UAetheriaGameInstance::ActNumeral(GI->CurrentAct), *UAetheriaGameInstance::ActTitle(GI->CurrentAct).ToUpper())));
 	}
 
 	TArray<FString> Lines;
@@ -1244,6 +1321,24 @@ void UAetheriaSliceEnd::NativeConstruct()
 			*GI->GetState(TEXT("SupplyLine")).ToString(), *GI->GetState(TEXT("ArchiveState")).ToString(),
 			*GI->GetState(TEXT("ExarchStatus")).ToString(), *GI->GetState(TEXT("ArchitectRevelation2")).ToString()));
 	}
+	if (GI->CurrentAct >= 8)
+	{
+		Lines.Add(FString::Printf(TEXT("COMMANDER VANCE: %s · THE GRAFT FORGE: %s · SEVERANT ALLIES: %s · CORSAIRS: %s"),
+			*GI->GetState(TEXT("VanceFate")).ToString(), *GI->GetState(TEXT("GraftForgeState")).ToString(),
+			*GI->GetState(TEXT("SeverantAllies")).ToString(),
+			GI->StoryFlags.Contains(TEXT("CorsairsDeparted")) ? TEXT("departed") : TEXT("with the fleet")));
+	}
+	if (GI->CurrentAct >= 9)
+	{
+		Lines.Add(FString::Printf(TEXT("THE FLEET KEY: %s · THE ARCHITECT: %s · CURE INVERSION: %s · THE ARRAY: %s"),
+			*GI->GetState(TEXT("FleetKey")).ToString(), *GI->GetState(TEXT("ArchitectChoice")).ToString(),
+			*GI->GetState(TEXT("CureInversion")).ToString(), *GI->GetState(TEXT("ArrayState")).ToString()));
+	}
+	if (GI->CurrentAct >= 10)
+	{
+		Lines.Add(FString::Printf(TEXT("THE ANSWER: %s · VEX AI: %s"),
+			*GI->GetState(TEXT("Ending")).ToString(), *GI->GetState(TEXT("VexAnswer")).ToString()));
+	}
 
 	SummaryText->SetText(FText::FromString(FString::Join(Lines, TEXT("\n"))));
 }
@@ -1260,11 +1355,70 @@ void UAetheriaSliceEnd::HandleContinue()
 {
 	if (AAetheriaCommandController* PC = GetCommandController())
 	{
-		PC->StartActVII();
+		PC->StartNextAct();
 	}
 }
 
 void UAetheriaSliceEnd::HandleQuit()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+// ---- Hologram chart hooks (filled in by the hologram star map tasks) ----
+
+void UAetheriaStarMap::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// the decision panel slides in from the right over 0.35 s
+	OpenTime += InDeltaTime;
+	if (UWidget* Panel = WidgetTree ? WidgetTree->FindWidget(TEXT("InfoPanel")) : nullptr)
+	{
+		const float T = FMath::Clamp(OpenTime / 0.35f, 0.0f, 1.0f);
+		Panel->SetRenderTranslation(FVector2D(60.0f * FMath::Square(1.0f - T), 0.0f));
+		Panel->SetRenderOpacity(T);
+	}
+
+	// bars ease toward their targets (about 0.4 s to settle)
+	auto Ease = [this, InDeltaTime](const TCHAR* Key, const TCHAR* TargetKey) -> float
+	{
+		const float* Target = ShownNumbers.Find(TargetKey);
+		float& Shown = ShownNumbers.FindOrAdd(Key, Target ? *Target : 0.0f);
+		if (Target)
+		{
+			Shown = FMath::FInterpTo(Shown, *Target, InDeltaTime, 10.0f);
+		}
+		return Shown;
+	};
+	const float Instability = Ease(TEXT("Instability"), TEXT("InstabilityTarget"));
+	const float ProjectedShown = Ease(TEXT("Projected"), TEXT("ProjectedTarget"));
+	if (InstabilityBar) { InstabilityBar->SetPercent(Instability / 100.0f); }
+	if (ProjectedBar) { ProjectedBar->SetPercent(ProjectedShown / 100.0f); }
+
+	// the hologram takes clicks again once its leap has played out and the map is idle
+	if (Holo.IsValid() && !bBusy && !Holo->IsLeaping())
+	{
+		Holo->SetInteractive(true);
+	}
+}
+
+void UAetheriaStarMap::HandleHoloStarClicked(FName NodeID)
+{
+	SelectNode(NodeID);
+}
+
+void UAetheriaStarMap::HandleHoloStarHovered(FName NodeID)
+{
+}
+
+void UAetheriaStarMap::HandleCrew()
+{
+	if (bBusy)
+	{
+		return;
+	}
+	if (AAetheriaCommandController* PC = Cast<AAetheriaCommandController>(GetOwningPlayer()))
+	{
+		PC->ShowCrewRoster();
+	}
 }

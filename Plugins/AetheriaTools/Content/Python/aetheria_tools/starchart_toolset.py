@@ -3,7 +3,7 @@ import toolset_registry
 
 from aetheria_tools import starchart_core as core
 
-NODE_COLUMNS = ("NodeID", "Encounter", "HazardSurcharge")
+NODE_COLUMNS = ("NodeID", "Encounter", "HazardSurcharge", "Arena")
 ROUTE_COLUMNS = ("FromNode", "ToNode", "BaseCost")
 
 
@@ -40,7 +40,8 @@ class AetheriaStarChartToolset(unreal.ToolsetDefinition):
     def validate_star_chart(nodes_table: unreal.DataTable, routes_table: unreal.DataTable,
                             start_node: str) -> list[str]:
         """Checks a chart for unknown or unreachable nodes, malformed or duplicate lanes, missing
-        return lanes, direction-dependent costs and bad values.
+        return lanes, direction-dependent costs, bad values, and battle arenas that are not existing
+        /Game/Aetheria/Maps/L_Combat_* levels.
 
         Args:
             nodes_table: Table of S_StarNode rows.
@@ -51,7 +52,7 @@ class AetheriaStarChartToolset(unreal.ToolsetDefinition):
             Problems found. Empty when the chart is valid.
         """
         chart = AetheriaStarChartToolset._chart(nodes_table, routes_table)
-        return core.validate(chart, start_node)
+        return core.validate(chart, start_node, arenas=AetheriaStarChartToolset._combat_levels())
 
     @toolset_registry.tool_call
     @staticmethod
@@ -112,9 +113,20 @@ class AetheriaStarChartToolset(unreal.ToolsetDefinition):
 
     @staticmethod
     def _chart(nodes_table: unreal.DataTable, routes_table: unreal.DataTable) -> core.Chart:
-        node_rows = AetheriaStarChartToolset._rows(nodes_table, NODE_COLUMNS, optional=("HazardSurcharge",))
+        node_rows = AetheriaStarChartToolset._rows(nodes_table, NODE_COLUMNS, optional=("HazardSurcharge", "Arena"))
         route_rows = AetheriaStarChartToolset._rows(routes_table, ROUTE_COLUMNS, optional=())
         return core.build_chart(node_rows, route_rows)
+
+    @staticmethod
+    def _combat_levels() -> set:
+        """Object paths of the combat levels in /Game/Aetheria/Maps."""
+        registry = unreal.AssetRegistryHelpers.get_asset_registry()
+        found = set()
+        for a in registry.get_assets_by_path("/Game/Aetheria/Maps", recursive=False):
+            name = str(a.asset_name)
+            if str(a.asset_class_path.asset_name) == "World" and name.startswith("L_Combat_"):
+                found.add(f"{a.package_name}.{name}")
+        return found
 
     @staticmethod
     def _rows(table: unreal.DataTable, columns: tuple, optional: tuple) -> list:

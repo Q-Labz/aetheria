@@ -47,6 +47,22 @@ void AAetheriaCommandPawn::Tick(float DeltaSeconds)
 	RealDelta = Now - LastRealTime;
 	LastRealTime = Now;
 
+	// helm view: chase the flagship from behind and above; otherwise ease back to the overhead view
+	const float Blend = BlendSeconds > 0.0f ? FMath::Clamp(RealDelta * 4.0f / BlendSeconds, 0.0f, 1.0f) : 1.0f;
+	const FRotator Overhead(-60.0f, 0.0f, 0.0f);
+	if (IsValid(HelmTarget))
+	{
+		SetActorLocation(FMath::Lerp(GetActorLocation(), HelmTarget->GetActorLocation(), Blend));
+		const FRotator Chase(HelmPitch, HelmTarget->GetActorRotation().Yaw, 0.0f);
+		SpringArm->SetRelativeRotation(FMath::Lerp(SpringArm->GetRelativeRotation(), Chase, Blend));
+		SpringArm->TargetArmLength = FMath::Lerp(SpringArm->TargetArmLength, HelmArmLength, Blend);
+	}
+	else if (!SpringArm->GetRelativeRotation().Equals(Overhead, 0.25f))
+	{
+		SpringArm->SetRelativeRotation(FMath::Lerp(SpringArm->GetRelativeRotation(), Overhead, Blend));
+		SpringArm->TargetArmLength = FMath::Lerp(SpringArm->TargetArmLength, 7000.0f, Blend);
+	}
+
 	if (bFocusBattlePlane)
 	{
 		// the pawn sits on the battle plane, so the camera's distance to it is the focus distance
@@ -64,3 +80,5 @@ void AAetheriaCommandPawn::Zoom(float Axis)
 {
 	SpringArm->TargetArmLength = FMath::Clamp(SpringArm->TargetArmLength - Axis * ZoomStep, MinArmLength, MaxArmLength);
 }
+
+void AAetheriaCommandPawn::SetHelmTarget(AActor* Target) { HelmTarget = Target; }

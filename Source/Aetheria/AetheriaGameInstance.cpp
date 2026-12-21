@@ -1,7 +1,9 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaGameInstance.h"
+#include "AetheriaSaveGame.h"
 #include "Engine/DataTable.h"
+#include "Misc/PackageName.h"
 #include "Aetheria.h"
 
 UAetheriaGameInstance::UAetheriaGameInstance()
@@ -17,21 +19,78 @@ UAetheriaGameInstance::UAetheriaGameInstance()
 
 	LeapRoutesTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_LeapRoutes.DT_LeapRoutes")));
 	StarNodesTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_StarNodes.DT_StarNodes")));
-	ActVIILeapRoutesTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_LeapRoutes_ActVII.DT_LeapRoutes_ActVII")));
-	ActVIIStarNodesTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_StarNodes_ActVII.DT_StarNodes_ActVII")));
-	ActVIINodeEventsTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_NodeEvents_ActVII.DT_NodeEvents_ActVII")));
 	CouncilsTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_Councils.DT_Councils")));
 	BattlesTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/Game/Aetheria/Data/DT_Battles.DT_Battles")));
 }
 
 UDataTable* UAetheriaGameInstance::GetStarNodes() const
 {
-	return (CurrentAct >= 7 ? ActVIIStarNodesTable : StarNodesTable).LoadSynchronous();
+	return CurrentAct >= 7 ? GetActTable(CurrentAct, TEXT("StarNodes")) : StarNodesTable.LoadSynchronous();
 }
 
 UDataTable* UAetheriaGameInstance::GetLeapRoutes() const
 {
-	return (CurrentAct >= 7 ? ActVIILeapRoutesTable : LeapRoutesTable).LoadSynchronous();
+	return CurrentAct >= 7 ? GetActTable(CurrentAct, TEXT("LeapRoutes")) : LeapRoutesTable.LoadSynchronous();
+}
+
+UDataTable* UAetheriaGameInstance::GetNodeEvents() const
+{
+	return CurrentAct >= 7 ? GetActTable(CurrentAct, TEXT("NodeEvents")) : nullptr;
+}
+
+UDataTable* UAetheriaGameInstance::GetActTable(int32 Act, const TCHAR* Kind) const
+{
+	const FString Name = FString::Printf(TEXT("DT_%s_Act%s"), Kind, *ActNumeral(Act));
+	const FSoftObjectPath Path(FString::Printf(TEXT("/Game/Aetheria/Data/%s.%s"), *Name, *Name));
+	return Cast<UDataTable>(Path.TryLoad());
+}
+
+FString UAetheriaGameInstance::ActNumeral(int32 Act)
+{
+	switch (Act)
+	{
+	case 6: return TEXT("VI");
+	case 7: return TEXT("VII");
+	case 8: return TEXT("VIII");
+	case 9: return TEXT("IX");
+	case 10: return TEXT("X");
+	default: return FString::FromInt(Act);
+	}
+}
+
+FString UAetheriaGameInstance::ActTitle(int32 Act)
+{
+	switch (Act)
+	{
+	case 6: return TEXT("The Far Shore");
+	case 7: return TEXT("The Cinder Archive");
+	case 8: return TEXT("The Iron Tithe");
+	case 9: return TEXT("The Threshold");
+	case 10: return TEXT("Gate Zero");
+	default: return FString();
+	}
+}
+
+FName UAetheriaGameInstance::ActStartNode(int32 Act)
+{
+	switch (Act)
+	{
+	case 7: return TEXT("EmberRelay");
+	case 8: return TEXT("TitheMarker");
+	case 9: return TEXT("Grieve");
+	case 10: return TEXT("TheHush");
+	default: return NAME_None;
+	}
+}
+
+bool UAetheriaGameInstance::HasActData(int32 Act) const
+{
+	return !ActStartNode(Act).IsNone() && GetActTable(Act, TEXT("StarNodes")) != nullptr;
+}
+
+FName UAetheriaGameInstance::ActFlag(const TCHAR* Suffix) const
+{
+	return FName(*FString::Printf(TEXT("Act%s%s"), *ActNumeral(CurrentAct), Suffix));
 }
 
 FName UAetheriaGameInstance::RouteName(FName To) const
@@ -130,6 +189,10 @@ E_Encounter UAetheriaGameInstance::ExecuteLeap(FName To)
 		LastReport = FText::FromString(LastReport.ToString() + BleedNote);
 	}
 
+	if (CurrentNode != To)
+	{
+		CloseRescue(); // a distress call stays behind at its star
+	}
 	CurrentNode = To;
 
 	if (CurrentAct >= 7)
@@ -277,7 +340,15 @@ void UAetheriaGameInstance::ApplyOption(const FS_CouncilOption& Opt)
 		ModifyLoyalty(Delta.Key, Delta.Value);
 	}
 
-	Instability = FMath::Clamp(Instability + Opt.InstabilityDelta, 0.0f, 100.0f);
+	// an option that pushes the drive past containment ruptures it (Gate Zero: cutting a plate with the beam)
+	if (Instability + Opt.InstabilityDelta > OverflowThreshold)
+	{
+		ResolveRupture(Instability + Opt.InstabilityDelta - OverflowThreshold);
+	}
+	else
+	{
+		Instability = FMath::Clamp(Instability + Opt.InstabilityDelta, 0.0f, 100.0f);
+	}
 	ChronoCharge = FMath::Clamp(ChronoCharge + Opt.ChronoDelta, 0.0f, 100.0f);
 
 	if (!Opt.SetFlag.IsNone())
@@ -297,6 +368,14 @@ void UAetheriaGameInstance::ApplyOption(const FS_CouncilOption& Opt)
 	for (const TPair<FName, FName>& State : Opt.SetStates)
 	{
 		States.Add(State.Key, State.Value);
+	}
+	for (const FName& Flag : Opt.ClearFlags)
+	{
+		StoryFlags.Remove(Flag);
+	}
+	if (Opt.PhantomDelta > 0)
+	{
+		ResyncPhantoms(Opt.PhantomDelta);
 	}
 	if (Opt.SetFlags.Contains(TEXT("OutpostDark")))
 	{
@@ -318,14 +397,14 @@ bool UAetheriaGameInstance::IsOptionAvailable(const FS_CouncilOption& Opt) const
 	}
 	for (const FName& Flag : Opt.RequiredFlags)
 	{
-		if (!StoryFlags.Contains(Flag))
+		if (!HasFlag(Flag))
 		{
 			return false;
 		}
 	}
 	for (const FName& Flag : Opt.ForbiddenFlags)
 	{
-		if (StoryFlags.Contains(Flag))
+		if (HasFlag(Flag))
 		{
 			return false;
 		}
@@ -362,16 +441,106 @@ FName UAetheriaGameInstance::GetState(FName Key) const
 	return Value ? *Value : FName(TEXT("None"));
 }
 
-void UAetheriaGameInstance::StartActVII()
+bool UAetheriaGameInstance::HasFlag(FName Flag) const
 {
-	CurrentAct = 7;
-	CurrentNode = TEXT("EmberRelay");
+	if (Flag.IsNone())
+	{
+		return true;
+	}
+	if (StoryFlags.Contains(Flag))
+	{
+		return true;
+	}
+
+	// A+B: every part holds; Not_X: X does not hold
+	const FString Text = Flag.ToString();
+	if (Text.Contains(TEXT("+")))
+	{
+		TArray<FString> Parts;
+		Text.ParseIntoArray(Parts, TEXT("+"));
+		for (const FString& Part : Parts)
+		{
+			if (!HasFlag(FName(*Part)))
+			{
+				return false;
+			}
+		}
+		return Parts.Num() > 0;
+	}
+	if (Text.StartsWith(TEXT("Not_")))
+	{
+		return !HasFlag(FName(*Text.Mid(4)));
+	}
+
+	// campaign conditions read live: Prefix_Rest, Rest split once more for State_ and Loyalty_
+	FString Prefix, Rest;
+	if (!Flag.ToString().Split(TEXT("_"), &Prefix, &Rest))
+	{
+		return false;
+	}
+	FString Key, Value;
+	if (Prefix == TEXT("Leaning"))
+	{
+		return LeaningState() == FName(*Rest);
+	}
+	if (Prefix == TEXT("Standing"))
+	{
+		return StandingBand() == FName(*Rest);
+	}
+	if (Prefix == TEXT("State") && Rest.Split(TEXT("_"), &Key, &Value))
+	{
+		return GetState(FName(*Key)) == FName(*Value);
+	}
+	if (Prefix == TEXT("Loyalty") && Rest.Split(TEXT("_"), &Key, &Value))
+	{
+		const int64 Officer = StaticEnum<E_Speaker>()->GetValueByNameString(Key);
+		return Officer != INDEX_NONE && LoyaltyBand(static_cast<E_Speaker>(Officer)) == FName(*Value);
+	}
+	return false;
+}
+
+FName UAetheriaGameInstance::LoyaltyBand(E_Speaker Who) const
+{
+	const int32 Loyalty = CrewLoyalty.FindRef(Who);
+	if (Loyalty >= 75) return TEXT("Devoted");
+	if (Loyalty >= 60) return TEXT("Trusting");
+	if (Loyalty >= 20) return TEXT("Steady");
+	if (Loyalty >= 0) return TEXT("Strained");
+	return TEXT("Estranged");
+}
+
+int32 UAetheriaGameInstance::ResyncPhantoms(int32 Count)
+{
+	// canon: the fleet never gains hulls; only desynchronised or alienated ships come back
+	const int32 Room = FMath::Max(0, 200 - PhantomShipsDestroyed - PhantomShipsActive);
+	const int32 Restored = FMath::Clamp(Count, 0, Room);
+	PhantomShipsActive += Restored;
+	OnCampaignStateChanged.Broadcast();
+	return Restored;
+}
+
+void UAetheriaGameInstance::StartAct(int32 Act)
+{
+	if (!HasActData(Act))
+	{
+		UE_LOG(LogAetheria, Error, TEXT("StartAct(%d): no chart for Act %s (DT_StarNodes_Act%s)."), Act, *ActNumeral(Act), *ActNumeral(Act));
+		return;
+	}
+	CurrentAct = Act;
+	CurrentNode = ActStartNode(Act);
+	CloseRescue();
 	PursuitClock = 0;
 	ChartedRoutes.Reset();
 	PendingBattle = NAME_None;
+	PendingBattleCouncil = NAME_None;
 	NextScreen = TEXT("ActStart");
-	LastReport = FText::FromString(TEXT("Act VII: The Cinder Archive."));
+	LastReport = FText::FromString(FString::Printf(TEXT("Act %s: %s."), *ActNumeral(Act), *ActTitle(Act)));
 	OnCampaignStateChanged.Broadcast();
+}
+
+void UAetheriaGameInstance::StartActVII()
+{
+	StartAct(7);
 }
 
 bool UAetheriaGameInstance::IsSupplyLineReady() const
@@ -506,10 +675,11 @@ FName UAetheriaGameInstance::LeaningState() const
 
 void UAetheriaGameInstance::ResolveLine(const FS_Line& L, FText& Out, bool& Show) const
 {
-	Show = L.RequiredFlag.IsNone() || StoryFlags.Contains(L.RequiredFlag);
+	Show = HasFlag(L.RequiredFlag);
 
 	const FText* Override = L.BackgroundOverride.Find(Background);
 	FString Text = (Override ? *Override : L.Text).ToString();
+	Show = Show && !Text.IsEmpty();
 	Text.ReplaceInline(TEXT("{Captain}"), *CaptainName);
 	Text.ReplaceInline(TEXT("{Background}"), *BackgroundTitle());
 	Out = FText::FromString(Text);
@@ -544,6 +714,8 @@ FText UAetheriaGameInstance::SpeakerName(E_Speaker S) const
 	case E_Speaker::CommanderVance: return FText::FromString(TEXT("COMMANDER VANCE"));
 	case E_Speaker::WardenKesh:     return FText::FromString(TEXT("WARDEN KESH — THE QUIET HOLLOW"));
 	case E_Speaker::ExarchIthane:   return FText::FromString(TEXT("EXARCH SOL ITHANE"));
+	case E_Speaker::WrenHollis:     return FText::FromString(TEXT("WREN HOLLIS — PILOT"));
+	case E_Speaker::BrotherOstrin:  return FText::FromString(TEXT("BROTHER OSTRIN — SINGER"));
 	}
 	return FText::GetEmpty();
 }
@@ -573,6 +745,7 @@ void UAetheriaGameInstance::ResetCampaign()
 	BioGelDoses = Defaults->BioGelDoses;
 	SpireRecalibrations = Defaults->SpireRecalibrations;
 	PhantomShipsActive = Defaults->PhantomShipsActive;
+	PhantomShipsDestroyed = Defaults->PhantomShipsDestroyed;
 	PursuitClock = Defaults->PursuitClock;
 	CurrentNode = Defaults->CurrentNode;
 	ChartedRoutes = Defaults->ChartedRoutes;
@@ -588,5 +761,385 @@ void UAetheriaGameInstance::ResetCampaign()
 	PendingShipments = Defaults->PendingShipments;
 	OutpostDarkLeaps = Defaults->OutpostDarkLeaps;
 	PendingBattle = NAME_None;
+	PendingBattleCouncil = NAME_None;
+	CloseRescue();
+	RescueRolls = 0;
+	RescueSeed = FMath::Rand(); // each new command rolls its own distress calls
+	Squadmate = NAME_None;
 	NextScreen = TEXT("NewGame");
+}
+
+// ---- Ground missions (filled in by the planet-missions plan) ----
+
+const FS_SurfaceMission* UAetheriaGameInstance::GetSurfaceMission(FName Mission) const
+{
+	static const TCHAR* DefaultPath = TEXT("/Game/Aetheria/Data/DT_SurfaceMissions.DT_SurfaceMissions");
+	const UDataTable* Table = SurfaceMissionsTable.IsNull()
+		? (FPackageName::DoesPackageExist(TEXT("/Game/Aetheria/Data/DT_SurfaceMissions")) ? LoadObject<UDataTable>(nullptr, DefaultPath) : nullptr)
+		: SurfaceMissionsTable.LoadSynchronous();
+	return Table && !Mission.IsNone() ? Table->FindRow<FS_SurfaceMission>(Mission, TEXT("GetSurfaceMission"), false) : nullptr;
+}
+
+namespace AetheriaSurfaceFlags
+{
+	FName Pick(FName FromRow, FName Mission, const TCHAR* Suffix)
+	{
+		return FromRow.IsNone() ? FName(*(Mission.ToString() + Suffix)) : FromRow;
+	}
+	FName Done(FName Mission) { return FName(*(TEXT("SurfaceDone_") + Mission.ToString())); }
+	/** Loyalty a companion gains for each landing flown as the Captain's squadmate */
+	constexpr int32 SquadmateBond = 10;
+	FName Declined(FName Mission) { return FName(*(TEXT("SurfaceDeclined_") + Mission.ToString())); }
+}
+
+void UAetheriaGameInstance::ApplySurfaceResult(FName Mission, E_SurfaceRoute Route, const TArray<FName>& Log)
+{
+	using namespace AetheriaSurfaceFlags;
+	const FS_SurfaceMission* Row = GetSurfaceMission(Mission);
+	StoryFlags.Add(Pick(Row ? Row->DescendedFlag : NAME_None, Mission, TEXT("Descended")));
+	if (Route == E_SurfaceRoute::Fought)
+	{
+		StoryFlags.Add(Pick(Row ? Row->FoughtFlag : NAME_None, Mission, TEXT("RouteFought")));
+	}
+	else if (Route == E_SurfaceRoute::Quiet)
+	{
+		StoryFlags.Add(Pick(Row ? Row->QuietFlag : NAME_None, Mission, TEXT("RouteQuiet")));
+	}
+	StoryFlags.Add(Done(Mission));
+	// a companion who came down as squadmate grows closer for it: the way to their Trusting talk
+	for (E_Speaker Companion : CompanionsAboard())
+	{
+		if (!Squadmate.IsNone() && FName(*OfficerKey(Companion)) == Squadmate)
+		{
+			ModifyLoyalty(Companion, AetheriaSurfaceFlags::SquadmateBond);
+		}
+	}
+	for (const FName& Record : Log)
+	{
+		AddSurfaceLog(Record);
+	}
+	PendingSurfaceMission = Mission;
+	LastSurfaceRoute = Route;
+	NextScreen = TEXT("PostSurface");
+}
+
+void UAetheriaGameInstance::AddSurfaceLog(FName RecordID)
+{
+	if (!RecordID.IsNone())
+	{
+		SurfaceLog.AddUnique(RecordID);
+	}
+}
+
+bool UAetheriaGameInstance::ShouldOfferSurface(FName Mission) const
+{
+	using namespace AetheriaSurfaceFlags;
+	return !Mission.IsNone() && !StoryFlags.Contains(Done(Mission)) && !StoryFlags.Contains(Declined(Mission));
+}
+
+void UAetheriaGameInstance::MarkSurfaceDeclined(FName Mission)
+{
+	StoryFlags.Add(AetheriaSurfaceFlags::Declined(Mission));
+}
+
+// ---- Crew bonds and side quests (stubs: filled in by the crew bonds plan) ----
+
+namespace AetheriaBonds
+{
+	UDataTable* LoadData(const TSoftObjectPtr<UDataTable>& Ptr, const TCHAR* Name)
+	{
+		if (!Ptr.IsNull())
+		{
+			return Ptr.LoadSynchronous();
+		}
+		const FString Package = FString::Printf(TEXT("/Game/Aetheria/Data/%s"), Name);
+		return FPackageName::DoesPackageExist(Package) ? LoadObject<UDataTable>(nullptr, *FString::Printf(TEXT("%s.%s"), *Package, Name)) : nullptr;
+	}
+}
+
+FName UAetheriaGameInstance::LandingAvailable(FName Node) const
+{
+	if (!OpenRescue.IsNone() && OpenRescueNode == Node && GetSurfaceMission(OpenRescue))
+	{
+		return OpenRescue; // the open distress call (or a personal mission) at this star
+	}
+	const UDataTable* Events = GetNodeEvents();
+	const FS_NodeEvent* Event = Events && !Node.IsNone() ? Events->FindRow<FS_NodeEvent>(Node, TEXT("LandingAvailable"), false) : nullptr;
+	if (!Event || Event->SurfaceMission.IsNone() || !GetSurfaceMission(Event->SurfaceMission))
+	{
+		return NAME_None;
+	}
+	return ShouldOfferSurface(Event->SurfaceMission) ? Event->SurfaceMission : NAME_None;
+}
+
+UDataTable* UAetheriaGameInstance::GetCrewProfiles() const { return AetheriaBonds::LoadData(CrewProfilesTable, TEXT("DT_CrewProfiles")); }
+UDataTable* UAetheriaGameInstance::GetCrewTalks() const { return AetheriaBonds::LoadData(CrewTalksTable, TEXT("DT_CrewTalks")); }
+
+const FS_CrewProfile* UAetheriaGameInstance::GetCrewProfile(E_Speaker Officer) const
+{
+	const UDataTable* Profiles = GetCrewProfiles();
+	return Profiles ? Profiles->FindRow<FS_CrewProfile>(FName(*OfficerKey(Officer)), TEXT("GetCrewProfile"), false) : nullptr;
+}
+
+TArray<FName> UAetheriaGameInstance::AvailableCrewTalks(E_Speaker Officer) const
+{
+	TArray<FName> Out;
+	const UDataTable* Talks = GetCrewTalks();
+	if (!Talks)
+	{
+		return Out;
+	}
+	for (const FName& Name : Talks->GetRowNames())
+	{
+		const FS_CrewTalk* Talk = Talks->FindRow<FS_CrewTalk>(Name, TEXT("AvailableCrewTalks"), false);
+		if (!Talk || Talk->Officer != Officer || (IsCompanion(Officer) && !IsAboard(Officer)))
+		{
+			continue;
+		}
+		bool bOk = true;
+		for (const FName& Flag : Talk->RequiredFlags) { bOk &= HasFlag(Flag); }
+		for (const FName& Flag : Talk->ForbiddenFlags) { bOk &= !HasFlag(Flag); }
+		if (!Talk->bAlwaysAvailable)
+		{
+			// a talk is held once, and only when the officer trusts the Captain enough
+			bOk &= CrewLoyalty.FindRef(Officer) >= Talk->MinLoyalty;
+			bOk &= !StoryFlags.Contains(FName(*(TEXT("Council_") + Talk->Council.ToString())));
+		}
+		if (bOk)
+		{
+			// only a talk that can actually be held: its council and at least one option must load
+			// (a stale or renamed table would otherwise open an empty council with no way back)
+			const UDataTable* Defs = CouncilsTable.LoadSynchronous();
+			const FS_CouncilDef* Def = Defs ? Defs->FindRow<FS_CouncilDef>(Talk->Council, TEXT("AvailableCrewTalks"), false) : nullptr;
+			const UDataTable* Options = Def ? Def->Options.LoadSynchronous() : nullptr;
+			bOk = Options && Options->GetRowNames().Num() > 0;
+		}
+		if (bOk)
+		{
+			Out.Add(Name);
+		}
+	}
+	return Out;
+}
+
+FName UAetheriaGameInstance::RomanceState(E_Speaker Officer) const
+{
+	const FString Key = OfficerKey(Officer);
+	if (StoryFlags.Contains(FName(*FString::Printf(TEXT("Romance_%s_Active"), *Key))))
+	{
+		return TEXT("Active");
+	}
+	if (StoryFlags.Contains(FName(*FString::Printf(TEXT("Romance_%s_Ended"), *Key))))
+	{
+		return TEXT("Ended");
+	}
+	return NAME_None;
+}
+FString UAetheriaGameInstance::OfficerKey(E_Speaker Officer)
+{
+	return StaticEnum<E_Speaker>()->GetNameStringByValue(static_cast<int64>(Officer));
+}
+
+// ---- Rescues and companions (filled in by the rescues plan, Task 3) ----
+
+namespace AetheriaRescue
+{
+	const E_Speaker Companions[] = { E_Speaker::WrenHollis, E_Speaker::BrotherOstrin };
+	constexpr int32 StartLoyalty = 30; // Steady: their first talk is open as soon as they are aboard
+
+	FName Aboard(E_Speaker Who) { return FName(*FString::Printf(TEXT("Companion_%s_Aboard"), *UAetheriaGameInstance::OfficerKey(Who))); }
+	FName Left(E_Speaker Who) { return FName(*FString::Printf(TEXT("Companion_%s_Left"), *UAetheriaGameInstance::OfficerKey(Who))); }
+	FName Unlocked(FName Mission) { return FName(*(Mission.ToString() + TEXT("_Unlocked"))); }
+
+	/** Visited_<Node> in Act VII, Visited_Act<N>_<Node> after (as the controller writes it) */
+	FName Visited(const UAetheriaGameInstance* GI, FName Node)
+	{
+		return GI->CurrentAct == 7 ? FName(*(TEXT("Visited_") + Node.ToString()))
+			: FName(*FString::Printf(TEXT("Visited_Act%s_%s"), *UAetheriaGameInstance::ActNumeral(GI->CurrentAct), *Node.ToString()));
+	}
+}
+
+bool UAetheriaGameInstance::IsStoryStar(FName Node) const
+{
+	const UDataTable* Events = GetNodeEvents();
+	const FS_NodeEvent* Event = Events && !Node.IsNone() ? Events->FindRow<FS_NodeEvent>(Node, TEXT("IsStoryStar"), false) : nullptr;
+	if (!Event)
+	{
+		return false;
+	}
+	const bool bHasStory = !Event->ArrivalSequence.IsNone() || Event->ArrivalFlags.Num() > 0 || Event->Councils.Num() > 0 || !Event->SurfaceMission.IsNone();
+	if (!bHasStory)
+	{
+		return false;
+	}
+	if (!StoryFlags.Contains(AetheriaRescue::Visited(this, Node)))
+	{
+		return true; // the arrival itself is story
+	}
+	for (const FName& Council : Event->Councils)
+	{
+		if (!StoryFlags.Contains(FName(*(TEXT("Council_") + Council.ToString()))))
+		{
+			return true; // a council not yet held (some never become holdable; no call there, which is the safe side)
+		}
+	}
+	return !Event->SurfaceMission.IsNone() && ShouldOfferSurface(Event->SurfaceMission);
+}
+
+FName UAetheriaGameInstance::RollDistressCall(FName Node)
+{
+	if (!OpenRescue.IsNone() || Node.IsNone() || IsStoryStar(Node))
+	{
+		return NAME_None; // one call at a time; never over the star's own story
+	}
+	const UDataTable* Missions = SurfaceMissionsTable.IsNull() ? nullptr : SurfaceMissionsTable.LoadSynchronous();
+	if (!Missions)
+	{
+		Missions = LoadObject<UDataTable>(nullptr, TEXT("/Game/Aetheria/Data/DT_SurfaceMissions.DT_SurfaceMissions"));
+	}
+	if (!Missions)
+	{
+		return NAME_None;
+	}
+	TArray<FName> Rescues;
+	for (const FName& Name : Missions->GetRowNames())
+	{
+		const FS_SurfaceMission* Row = Missions->FindRow<FS_SurfaceMission>(Name, TEXT("RollDistressCall"), false);
+		if (!Row)
+		{
+			continue;
+		}
+		// a companion's personal mission, once unlocked, comes in at the next quiet star until it is done
+		if (Row->bSideQuest && StoryFlags.Contains(AetheriaRescue::Unlocked(Name)) && ShouldOfferSurface(Name))
+		{
+			OpenRescue = Name;
+			OpenRescueNode = Node;
+			return Name;
+		}
+		const bool bSurvivorFree = Row->Survivor == E_Speaker::Narrator
+			|| (!IsAboard(Row->Survivor) && !StoryFlags.Contains(AetheriaRescue::Left(Row->Survivor)));
+		if (Row->bRescue && bSurvivorFree)
+		{
+			Rescues.Add(Name);
+		}
+	}
+	FRandomStream Stream(RescueSeed * 7919 + RescueRolls * 104729 + 1);
+	++RescueRolls;
+	if (Rescues.IsEmpty() || Stream.FRand() >= RescueChance)
+	{
+		return NAME_None;
+	}
+	OpenRescue = Rescues[Stream.RandRange(0, Rescues.Num() - 1)];
+	OpenRescueNode = Node;
+	// a repeatable rescue (the unnamed outpost) flown before is a new call, not the old one finished: a save
+	// made at its offer must resume at the offer, not at the last run's debrief
+	StoryFlags.Remove(AetheriaSurfaceFlags::Done(OpenRescue));
+	return OpenRescue;
+}
+
+void UAetheriaGameInstance::CloseRescue()
+{
+	OpenRescue = NAME_None;
+	OpenRescueNode = NAME_None;
+}
+
+void UAetheriaGameInstance::TakeAboard(E_Speaker Survivor)
+{
+	if (!IsCompanion(Survivor))
+	{
+		return;
+	}
+	StoryFlags.Remove(AetheriaRescue::Left(Survivor));
+	StoryFlags.Add(AetheriaRescue::Aboard(Survivor));
+	if (!CrewLoyalty.Contains(Survivor))
+	{
+		CrewLoyalty.Add(Survivor, AetheriaRescue::StartLoyalty);
+	}
+}
+
+void UAetheriaGameInstance::LeaveBehind(E_Speaker Survivor)
+{
+	if (IsCompanion(Survivor) && !IsAboard(Survivor))
+	{
+		StoryFlags.Add(AetheriaRescue::Left(Survivor)); // costs nothing; this survivor's call is not rolled again
+	}
+}
+
+bool UAetheriaGameInstance::IsAboard(E_Speaker Who) const
+{
+	return IsCompanion(Who) && StoryFlags.Contains(AetheriaRescue::Aboard(Who));
+}
+
+TArray<E_Speaker> UAetheriaGameInstance::CompanionsAboard() const
+{
+	TArray<E_Speaker> Out;
+	for (E_Speaker Who : AetheriaRescue::Companions)
+	{
+		if (IsAboard(Who))
+		{
+			Out.Add(Who);
+		}
+	}
+	return Out;
+}
+bool UAetheriaGameInstance::IsCompanion(E_Speaker Who) { return Who == E_Speaker::WrenHollis || Who == E_Speaker::BrotherOstrin; }
+
+// ---- Epic battles (stubs until Task 5/6) ----
+TSoftObjectPtr<UWorld> UAetheriaGameInstance::ResolveArena(FName Battle, FName Node) const
+{
+	static const FSoftObjectPath LanternDrift(TEXT("/Game/Aetheria/Maps/L_Combat_LanternDrift.L_Combat_LanternDrift"));
+
+	// a level that is not in the project falls through to the next choice
+	auto Usable = [](const FSoftObjectPath& Path)
+	{
+		return Path.IsValid() && FPackageName::DoesPackageExist(Path.GetLongPackageName());
+	};
+	auto Override = [this](const FString& Key) -> FSoftObjectPath
+	{
+		const FString* Found = ArenaOverridesForTest.Find(Key);
+		return Found ? FSoftObjectPath(*Found) : FSoftObjectPath();
+	};
+
+	// the battle's own arena (a fixed story battle), else the star's, else the Lantern Drift
+	FSoftObjectPath ByBattle = Override(TEXT("Battle:") + Battle.ToString());
+	if (!ByBattle.IsValid() && !Battle.IsNone())
+	{
+		const UDataTable* Battles = BattlesTable.LoadSynchronous();
+		if (const FS_Battle* Row = Battles ? Battles->FindRow<FS_Battle>(Battle, TEXT("ResolveArena"), false) : nullptr)
+		{
+			ByBattle = Row->Arena.ToSoftObjectPath();
+		}
+	}
+	if (Usable(ByBattle))
+	{
+		return TSoftObjectPtr<UWorld>(ByBattle);
+	}
+
+	FSoftObjectPath ByStar = Override(TEXT("Node:") + Node.ToString());
+	if (!ByStar.IsValid() && !Node.IsNone())
+	{
+		const UDataTable* Stars = GetStarNodes();
+		if (const FS_StarNode* Row = Stars ? Stars->FindRow<FS_StarNode>(Node, TEXT("ResolveArena"), false) : nullptr)
+		{
+			ByStar = Row->Arena.ToSoftObjectPath();
+		}
+	}
+	if (Usable(ByStar))
+	{
+		return TSoftObjectPtr<UWorld>(ByStar);
+	}
+	return TSoftObjectPtr<UWorld>(LanternDrift);
+}
+bool UAetheriaGameInstance::CinematicCamerasEnabled() const
+{
+	const UAetheriaSettingsSave* S = GetSettings();
+	return !S || S->bCinematicCameras;
+}
+
+void UAetheriaGameInstance::SetCinematicCameras(bool bOn)
+{
+	if (UAetheriaSettingsSave* S = GetSettings())
+	{
+		S->bCinematicCameras = bOn; // written with the other settings when the menu closes
+	}
 }

@@ -4,6 +4,9 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace AetheriaVFX
@@ -107,7 +110,39 @@ void AAetheriaBeamVFX::Setup(FVector Start, FVector End, float Width, FLinearCol
 	{
 		SetLifeSpan(Life);
 		SetActorTickEnabled(true);
+
+		// fired main beams only (the ones wide enough to carry a light): a flash where it leaves, a burst where
+		// it lands. Thin beams are strands beside a main beam or a warning line, and must not show a hit
+		if (bLit)
+		{
+			const FVector Direction = Span.GetSafeNormal();
+			SpawnBeamFX(MuzzleFX, Start, Direction, Width, Color);
+			SpawnBeamFX(ImpactFX, End, -Direction, Width, Color);
+		}
 	}
+}
+
+void AAetheriaBeamVFX::SpawnBeamFX(UNiagaraSystem* System, const FVector& Location, const FVector& Facing, float Width, const FLinearColor& Color) const
+{
+	UWorld* World = GetWorld();
+	if (!System || !World)
+	{
+		return;
+	}
+
+	const float Scale = FXScale * FMath::Max(0.25f, Width / 100.0f);
+	UNiagaraComponent* FX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, Location,
+		Facing.IsNearlyZero() ? FRotator::ZeroRotator : Facing.Rotation(), FVector(Scale), true, false, ENCPoolMethod::AutoRelease);
+	if (!FX)
+	{
+		return;
+	}
+	// colour before the first particle, so the pack's default never shows (and a pooled component never keeps an old one)
+	if (!FXColorParameter.IsNone())
+	{
+		FX->SetVariableLinearColor(FXColorParameter, Color);
+	}
+	FX->Activate(true);
 }
 
 void AAetheriaBeamVFX::Tick(float DeltaSeconds)

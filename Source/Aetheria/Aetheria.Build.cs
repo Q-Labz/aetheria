@@ -19,6 +19,7 @@ public class Aetheria : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"Niagara",
+			"CinematicCamera",
 			"UMG",
 			"Slate",
 			"SlateCore"

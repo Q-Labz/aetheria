@@ -1,12 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCombatManager.h"
+#include "AetheriaAudio.h"
 #include "AetheriaAfterAction.h"
 #include "AetheriaFlagship.h"
 #include "AetheriaGameInstance.h"
 #include "AetheriaPhantomSquadron.h"
 #include "AetheriaShipBase.h"
 #include "AetheriaTacticalController.h"
+#include "AetheriaThresholdShips.h"
+#include "AetheriaWeaponVFX.h"
 #include "Aetheria.h"
 #include "Engine/DataTable.h"
 #include "Engine/TargetPoint.h"
@@ -29,6 +32,57 @@ namespace AetheriaCombat
 	constexpr float AllyEscortRange = 4500.0f;
 }
 
+namespace AetheriaWaves
+{
+	/** Campaign gates on a battle group; with no game instance (tests) every group applies */
+	bool GroupApplies(const FS_BattleGroup& Group, const UAetheriaGameInstance* GI)
+	{
+		if (!GI)
+		{
+			return true;
+		}
+		if (!GI->HasFlag(Group.RequiredFlag) || (!Group.ForbiddenFlag.IsNone() && GI->HasFlag(Group.ForbiddenFlag)))
+		{
+			return false;
+		}
+		for (const TPair<FName, FName>& State : Group.RequiredStates)
+		{
+			if (GI->GetState(State.Key) != State.Value)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	int32 GroupCount(const FS_BattleGroup& Group, const UAetheriaGameInstance* GI)
+	{
+		return (Group.CountFromState.IsNone() || !GI) ? Group.Count
+			: FMath::Clamp(FCString::Atoi(*GI->GetState(Group.CountFromState).ToString()), 0, 12);
+	}
+
+	/** Where enemy ship N of a group stands: cycling the enemy points, later rounds further out; waves arrive a
+	    further PushOut from the battle's centre */
+	FTransform EnemySlot(const TArray<AActor*>& Points, int32 Index, const FTransform& Fallback, float PushOut)
+	{
+		if (Points.Num() == 0)
+		{
+			FTransform Where = Fallback;
+			Where.AddToTranslation(FVector(700.0f * Index, 0.0f, 0.0f));
+			return Where;
+		}
+		FTransform Where = Points[Index % Points.Num()]->GetActorTransform();
+		Where.AddToTranslation(FVector(700.0f * (Index / Points.Num()), 0.0f, 0.0f));
+		Where.AddToTranslation(Where.GetLocation().GetSafeNormal2D() * PushOut);
+		return Where;
+	}
+
+	constexpr float WavePushOut = 1500.0f;
+	/** The default picket (no table battle): Remnant interceptors answer Vance's call */
+	constexpr float PicketWaveSeconds = 75.0f;
+	constexpr int32 PicketWaveCount = 4;
+}
+
 AAetheriaCombatManager::AAetheriaCombatManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -45,6 +99,8 @@ AAetheriaCombatManager::AAetheriaCombatManager()
 void AAetheriaCombatManager::BeginPlay()
 {
 	Super::BeginPlay();
+
+	AetheriaAudio::Loop(this, TEXT("A_Combat_Bed"), nullptr, AetheriaAudio::ERange::Battle, 0.45f);
 
 	using namespace AetheriaCombat;
 
@@ -84,7 +140,7 @@ void AAetheriaCombatManager::BeginPlay()
 		}
 	}
 
-	if (GI && GI->Background == E_Background::OutcastCorsair)
+	if (GI && GI->Background == E_Background::OutcastCorsair && !GI->StoryFlags.Contains(TEXT("CorsairsDeparted")))
 	{
 		if (UClass* Class = CorsairClass.LoadSynchronous())
 		{
@@ -113,6 +169,15 @@ void AAetheriaCombatManager::BeginPlay()
 	if (UClass* Class = CruiserClass.LoadSynchronous())
 	{
 		Enemies.Add(SpawnShip(Class, FirstPoint(EnemySpawnCruiser), FText::GetEmpty()));
+	}
+
+	if (!InterceptorClass.IsNull())
+	{
+		FS_BattleGroup Wave;
+		Wave.ShipClass = InterceptorClass;
+		Wave.Count = AetheriaWaves::PicketWaveCount;
+		Wave.ArriveAfterSeconds = AetheriaWaves::PicketWaveSeconds;
+		PendingWaves.Emplace(Battle.Groups.Add(Wave), Wave.ArriveAfterSeconds);
 	}
 
 	if (UClass* Class = InterceptorClass.LoadSynchronous())
@@ -149,14 +214,33 @@ void AAetheriaCombatManager::BeginPlay()
 	{
 		for (const FS_Line& Line : Battle.OpeningComms)
 		{
-			Log(Line.Speaker, Line.Text.ToString());
+			// lines gated by the campaign (Remnant cruisers only if Vance's crews were absorbed) and background
+			FText Text;
+			bool bShow = true;
+			if (GI)
+			{
+				GI->ResolveLine(Line, Text, bShow);
+			}
+			if (bShow)
+			{
+				Log(Line.Speaker, GI ? Text.ToString() : Line.Text.ToString());
+			}
 		}
 		if (Battle.HoldSeconds > 0.0f)
 		{
 			HoldRemaining = Battle.HoldSeconds;
+			if (GI)
+			{
+				for (const TPair<FName, float>& ByFlag : Battle.HoldSecondsByFlag)
+				{
+					if (GI->StoryFlags.Contains(ByFlag.Key))
+					{
+						HoldRemaining = ByFlag.Value;
+					}
+				}
+			}
 			Log(E_Speaker::VexAI, FString::Printf(TEXT("Hold position for %d seconds, Captain."), FMath::RoundToInt(HoldRemaining)));
 		}
-		GetWorldTimerManager().SetTimer(BattleTimer, this, &AAetheriaCombatManager::BattleTick, 1.0f, true);
 	}
 	else
 	{
@@ -164,6 +248,9 @@ void AAetheriaCombatManager::BeginPlay()
 		Log(E_Speaker::CommanderVance, TEXT("Key-Bearer. You opened a door that should have stayed shut. I followed you through it."));
 	}
 	Log(E_Speaker::VexAI, TEXT("Tactical pause engaged. The fleet awaits your orders."));
+
+	// once a second: the hold clock, withdrawal, reinforcement waves
+	GetWorldTimerManager().SetTimer(BattleTimer, this, &AAetheriaCombatManager::BattleTick, 1.0f, true);
 
 	// the battle opens paused: orders first
 	GetWorldTimerManager().SetTimer(OpenTimer, this, &AAetheriaCombatManager::OpenBattle, 0.2f, false);
@@ -257,19 +344,31 @@ void AAetheriaCombatManager::FlushPendingLog()
 void AAetheriaCombatManager::OnEnemyLost(AAetheriaShipBase* Ship)
 {
 	AliveEnemies = FMath::Max(0, AliveEnemies - 1);
+	bool bObjectiveWaveDue = false;
+	for (const TPair<int32, float>& Wave : PendingWaves)
+	{
+		bObjectiveWaveDue |= Battle.Groups.IsValidIndex(Wave.Key) && Battle.Groups[Wave.Key].bObjective;
+	}
 	if (Ship && Ship->Tags.Contains(TEXT("BattleObjective")))
 	{
 		AliveObjectives = FMath::Max(0, AliveObjectives - 1);
-		if (AliveObjectives == 0 && Battle.HoldSeconds <= 0.0f)
+		if (AliveObjectives == 0 && !bObjectiveWaveDue && Battle.HoldSeconds <= 0.0f)
 		{
 			Victory();
 			return;
 		}
 	}
-	// defend battles end on the clock, not on kills
+	// defend battles end on the clock, not on kills; a cleared field brings the next wave in at once
 	if (AliveEnemies == 0 && Battle.HoldSeconds <= 0.0f)
 	{
-		Victory();
+		if (HasPendingWaves())
+		{
+			ArriveNextWave();
+		}
+		else
+		{
+			Victory();
+		}
 	}
 }
 
@@ -299,13 +398,35 @@ bool AAetheriaCombatManager::SpawnBattle(UAetheriaGameInstance* GI, TArray<AAeth
 	int32 AllyIndex = 0;
 	for (const FS_BattleGroup& Group : Battle.Groups)
 	{
+		// groups that depend on the campaign: Ithane's flagship, loyalist frigates, Severant allies
+		if (!GI->HasFlag(Group.RequiredFlag) || (!Group.ForbiddenFlag.IsNone() && GI->HasFlag(Group.ForbiddenFlag)))
+		{
+			continue;
+		}
+		bool bStatesMatch = true;
+		for (const TPair<FName, FName>& State : Group.RequiredStates)
+		{
+			bStatesMatch &= GI->GetState(State.Key) == State.Value;
+		}
+		if (!bStatesMatch)
+		{
+			continue;
+		}
+		// a reinforcement wave: held back until its time comes, or the field is clear
+		if (!Group.bAllied && Group.ArriveAfterSeconds > 0.0f)
+		{
+			PendingWaves.Emplace(int32(&Group - Battle.Groups.GetData()), Group.ArriveAfterSeconds);
+			continue;
+		}
+		const int32 Count = AetheriaWaves::GroupCount(Group, GI);
+
 		UClass* Class = Group.ShipClass.LoadSynchronous();
 		if (!Class)
 		{
 			UE_LOG(LogAetheria, Warning, TEXT("Battle %s: a group has no ship class"), *BattleId.ToString());
 			continue;
 		}
-		for (int32 i = 0; i < Group.Count; ++i)
+		for (int32 i = 0; i < Count; ++i)
 		{
 			FTransform Where;
 			if (Group.bAllied)
@@ -339,6 +460,11 @@ bool AAetheriaCombatManager::SpawnBattle(UAetheriaGameInstance* GI, TArray<AAeth
 				Ship->AggroRange = FMath::Min(Ship->AggroRange, AllyEscortRange);
 				PlayerShips.AddUnique(Ship);
 				Ship->OnShipDestroyed.AddDynamic(this, &AAetheriaCombatManager::OnPlayerLost);
+				// a reclaimed Phantom squadron flying with the fleet: its losses count against the Phantom Fleet
+				if (AAetheriaPhantomSquadron* Squadron = Cast<AAetheriaPhantomSquadron>(Ship))
+				{
+					Squadrons.AddUnique(Squadron);
+				}
 				continue;
 			}
 			if (Group.bObjective)
@@ -349,7 +475,8 @@ bool AAetheriaCombatManager::SpawnBattle(UAetheriaGameInstance* GI, TArray<AAeth
 			OutEnemies.Add(Ship);
 		}
 	}
-	return OutEnemies.Num() > 0;
+	PendingWaves.Sort([](const TPair<int32, float>& A, const TPair<int32, float>& B) { return A.Value < B.Value; });
+	return OutEnemies.Num() > 0 || PendingWaves.Num() > 0;
 }
 
 void AAetheriaCombatManager::BattleTick()
@@ -359,6 +486,9 @@ void AAetheriaCombatManager::BattleTick()
 		GetWorldTimerManager().ClearTimer(BattleTimer);
 		return;
 	}
+
+	BattleSeconds += 1.0f;
+	SpawnDueWaves(BattleSeconds);
 
 	if (Battle.HoldSeconds > 0.0f)
 	{
@@ -376,7 +506,8 @@ void AAetheriaCombatManager::BattleTick()
 		}
 	}
 
-	if (Battle.WithdrawAtHullPct > 0.0f)
+	// the enemy does not withdraw while its reinforcements are still due
+	if (Battle.WithdrawAtHullPct > 0.0f && !HasPendingWaves())
 	{
 		float Hull = 0.0f;
 		float MaxHull = 0.0f;
@@ -423,6 +554,7 @@ void AAetheriaCombatManager::StartSurge()
 	}
 
 	bSurgeActive = true;
+	AetheriaAudio::PlayUI(this, TEXT("S_Surge"), 0.8f);
 	GI->ChronoCharge -= AetheriaCombat::SurgeCost;
 
 	SurgedShips.Reset();
@@ -482,15 +614,40 @@ void AAetheriaCombatManager::Victory()
 		return;
 	}
 	bBattleOver = true;
+	AetheriaAudio::PlayUI(this, TEXT("M_Sting_Victory"), 0.8f);
 	EndSurge();
 
 	const int32 Losses = GetPhantomLosses();
 	const float HullPct = (Flagship && Flagship->MaxHull > 0.0f) ? Flagship->Hull / Flagship->MaxHull : 0.0f;
+	int32 Reclaimed = 0;
+	int32 SyncedLost = 0;
 
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
 		GI->FlagshipHullPct = HullPct;
 		GI->PhantomShipsActive -= Losses;
+		GI->PhantomShipsDestroyed += Losses;
+
+		// Phantom squadrons fought in the Listener's sync or the Architect's hold (Act IX): what the beam
+		// destroyed is gone; what was disabled comes back to the Key
+		for (const AAetheriaShipBase* Enemy : EnemyShips)
+		{
+			const AAetheriaSyncedSquadron* Synced = Cast<AAetheriaSyncedSquadron>(Enemy);
+			if (!Synced)
+			{
+				continue;
+			}
+			SyncedLost += Synced->ShipsLost;
+			GI->PhantomShipsDestroyed += Synced->ShipsLost;
+			if (Synced->bReclaimAddsToFleet)
+			{
+				Reclaimed += GI->ResyncPhantoms(Synced->GetReclaimedShips());
+			}
+			else
+			{
+				GI->PhantomShipsActive -= Synced->ShipsLost;
+			}
+		}
 		if (BattleId.IsNone())
 		{
 			GI->StoryFlags.Add(TEXT("LanternCleared"));
@@ -502,6 +659,11 @@ void AAetheriaCombatManager::Victory()
 			{
 				GI->StoryFlags.Add(Flag);
 			}
+			for (const TPair<FName, FName>& State : Battle.WinStates)
+			{
+				GI->States.Add(State.Key, State.Value);
+			}
+			GI->PendingBattleCouncil = NAME_None;
 		}
 		GI->NextScreen = TEXT("PostCombat");
 	}
@@ -512,9 +674,12 @@ void AAetheriaCombatManager::Victory()
 		: AliveObjectives == 0 && Battle.Groups.ContainsByPredicate([](const FS_BattleGroup& Group) { return Group.bObjective; })
 			? FString(TEXT("Objective destroyed."))
 			: FString(TEXT("Hostile picket destroyed."));
+	const FString SyncNote = Reclaimed > 0 || SyncedLost > 0
+		? FString::Printf(TEXT("\nPhantom vessels reclaimed from the sync: %d. Destroyed under the sync: %d."), Reclaimed, SyncedLost)
+		: FString();
 	const FString Body = FString::Printf(
-		TEXT("Result: %s\nCrystal Dreadnought hull integrity: %d%%.\nPhantom Fleet losses: %d vessels. Fleet strength: %d of 200.\nPrismatic Stellar Beam discharges: %d. Hostiles destroyed by beam: %d.\nReport ends."),
-		*Result, FMath::RoundToInt(HullPct * 100.0f), Losses, FleetStrength,
+		TEXT("Result: %s\nCrystal Dreadnought hull integrity: %d%%.\nPhantom Fleet losses: %d vessels. Fleet strength: %d of 200.%s\nPrismatic Stellar Beam discharges: %d. Hostiles destroyed by beam: %d.\nReport ends."),
+		*Result, FMath::RoundToInt(HullPct * 100.0f), Losses + SyncedLost, FleetStrength, *SyncNote,
 		Flagship ? Flagship->BeamShots : 0, Flagship ? Flagship->BeamKills : 0);
 
 	const FText Title = BattleId.IsNone() || Battle.Title.IsEmpty()
@@ -535,6 +700,7 @@ void AAetheriaCombatManager::Defeat()
 		return;
 	}
 	bBattleOver = true;
+	AetheriaAudio::PlayUI(this, TEXT("M_Sting_Defeat"), 0.8f);
 	EndSurge();
 
 	// the engagement is undone: Retry reopens it, Return to Command withdraws to the star map, not the victory debrief
@@ -543,6 +709,7 @@ void AAetheriaCombatManager::Defeat()
 	{
 		GI->NextScreen = TEXT("StarMap");
 	}
+	bDefeated = true;
 
 	ShowAfterAction(false, FText::FromString(TEXT("MISSION REPORT")),
 		FText::FromString(TEXT("The Crystal Dreadnought has been lost. The Key-Bearer's flag is struck. The armada scatters into the dark.")));
@@ -572,8 +739,32 @@ void AAetheriaCombatManager::ShowAfterAction(bool bWon, const FText& Title, cons
 
 void AAetheriaCombatManager::ReturnToCommand()
 {
+	// withdrawing from a lost council battle: that council's choice is open again back on the bridge
+	UAetheriaGameInstance* GI = GetAetheriaGameInstance();
+	if (bDefeated && GI)
+	{
+		// the engagement is abandoned, not pending: left set, it would hold off the star map's autosave
+		GI->PendingBattle = NAME_None;
+	}
+	if (bDefeated && GI && !GI->PendingBattleCouncil.IsNone())
+	{
+		GI->StoryFlags.Remove(FName(*(TEXT("Council_") + GI->PendingBattleCouncil.ToString())));
+		GI->PendingBattleCouncil = NAME_None;
+		GI->NextScreen = TEXT("NodeCouncils");
+	}
 	UGameplayStatics::SetGamePaused(this, false);
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this, CommandLevel);
+}
+
+void AAetheriaCombatManager::ForceVictory()
+{
+	HoldRemaining = 0.0f;
+	Victory();
+}
+
+void AAetheriaCombatManager::ForceDefeat()
+{
+	Defeat();
 }
 
 void AAetheriaCombatManager::RetryEngagement()
@@ -602,4 +793,115 @@ UAetheriaGameInstance* AAetheriaCombatManager::GetAetheriaGameInstance() const
 AAetheriaTacticalController* AAetheriaCombatManager::GetTacticalController() const
 {
 	return Cast<AAetheriaTacticalController>(UGameplayStatics::GetPlayerController(this, 0));
+}
+
+// ---- Reinforcement waves (stubs until Task 4) ----
+bool AAetheriaCombatManager::HasPendingWaves() const { return PendingWaves.Num() > 0; }
+void AAetheriaCombatManager::SpawnDueWaves(float Seconds)
+{
+	TArray<int32> Due;
+	for (const TPair<int32, float>& Wave : PendingWaves)
+	{
+		if (Wave.Value <= Seconds + KINDA_SMALL_NUMBER)
+		{
+			Due.Add(Wave.Key);
+		}
+	}
+	if (Due.Num() == 0 || bBattleOver)
+	{
+		return;
+	}
+	PendingWaves.RemoveAll([Seconds](const TPair<int32, float>& Wave) { return Wave.Value <= Seconds + KINDA_SMALL_NUMBER; });
+
+	Log(E_Speaker::VexAI, TEXT("Warp signatures, Captain. Enemy reinforcements arriving."));
+	const UAetheriaGameInstance* GI = GetAetheriaGameInstance();
+	const TArray<AActor*> Points = FindSpawnPoints(AetheriaCombat::EnemySpawn);
+	int32 Slot = 0;
+	for (const int32 GroupIndex : Due)
+	{
+		if (!Battle.Groups.IsValidIndex(GroupIndex))
+		{
+			continue;
+		}
+		const FS_BattleGroup& Group = Battle.Groups[GroupIndex];
+		UClass* Class = AetheriaWaves::GroupApplies(Group, GI) ? Group.ShipClass.LoadSynchronous() : nullptr;
+		if (!Class)
+		{
+			continue;
+		}
+		const int32 Count = AetheriaWaves::GroupCount(Group, GI);
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const FTransform Where = AetheriaWaves::EnemySlot(Points, Slot++, GetActorTransform(), AetheriaWaves::WavePushOut);
+			AAetheriaShipBase* Ship = SpawnShip(Class, Where, FText::GetEmpty());
+			if (!Ship)
+			{
+				continue;
+			}
+			if (Group.bObjective)
+			{
+				Ship->Tags.Add(TEXT("BattleObjective"));
+				++AliveObjectives;
+			}
+			Ship->OnShipDestroyed.AddDynamic(this, &AAetheriaCombatManager::OnEnemyLost);
+			EnemyShips.Add(Ship);
+			++AliveEnemies;
+			// the warp flash
+			AAetheriaImpactFlash::Spawn(GetWorld(), Ship->GetActorLocation(), FLinearColor(0.6f, 0.85f, 1.0f), 900.0f, 0.6f, 4000.0f, true);
+		}
+	}
+}
+
+void AAetheriaCombatManager::ArriveNextWave()
+{
+	if (PendingWaves.Num() == 0)
+	{
+		return;
+	}
+	float Earliest = TNumericLimits<float>::Max();
+	for (const TPair<int32, float>& Wave : PendingWaves)
+	{
+		Earliest = FMath::Min(Earliest, Wave.Value);
+	}
+	SpawnDueWaves(Earliest);
+}
+
+void AAetheriaCombatManager::StageBattle(const FS_Battle& InBattle)
+{
+	Battle = InBattle;
+	PendingWaves.Reset();
+	const UAetheriaGameInstance* GI = GetAetheriaGameInstance();
+	const TArray<AActor*> Points = FindSpawnPoints(AetheriaCombat::EnemySpawn);
+	int32 Slot = 0;
+	for (int32 GroupIndex = 0; GroupIndex < Battle.Groups.Num(); ++GroupIndex)
+	{
+		const FS_BattleGroup& Group = Battle.Groups[GroupIndex];
+		if (Group.bAllied || !AetheriaWaves::GroupApplies(Group, GI))
+		{
+			continue;
+		}
+		if (Group.ArriveAfterSeconds > 0.0f)
+		{
+			PendingWaves.Emplace(GroupIndex, Group.ArriveAfterSeconds);
+			continue;
+		}
+		UClass* Class = Group.ShipClass.LoadSynchronous();
+		for (int32 i = 0; Class && i < AetheriaWaves::GroupCount(Group, GI); ++i)
+		{
+			AAetheriaShipBase* Ship = SpawnShip(Class, AetheriaWaves::EnemySlot(Points, Slot++, GetActorTransform(), 0.0f), FText::GetEmpty());
+			if (!Ship)
+			{
+				continue;
+			}
+			if (Group.bObjective)
+			{
+				Ship->Tags.Add(TEXT("BattleObjective"));
+				++AliveObjectives;
+			}
+			Ship->OnShipDestroyed.AddDynamic(this, &AAetheriaCombatManager::OnEnemyLost);
+			EnemyShips.Add(Ship);
+			++AliveEnemies;
+		}
+	}
+	PendingWaves.Sort([](const TPair<int32, float>& A, const TPair<int32, float>& B) { return A.Value < B.Value; });
 }

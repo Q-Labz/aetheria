@@ -39,7 +39,10 @@ enum class E_Speaker : uint8
 	CoreArchitect,
 	CommanderVance,
 	WardenKesh,
-	ExarchIthane
+	ExarchIthane,
+	// companions recruited from rescues [NEW]; appended so saved values keep their numbers
+	WrenHollis,
+	BrotherOstrin
 };
 
 /** Side a ship fights for */
@@ -48,7 +51,11 @@ enum class E_Faction : uint8
 {
 	Player,
 	VanceRemnant,
-	Severant
+	Severant,
+	/** Answerer automata: the Meridian yard defences (Act IX) */
+	Answerer,
+	/** Hulls and squadrons held in the Listener's sync (Acts IX-X) */
+	Listener
 };
 
 /** What happens on arrival at a star node */
@@ -85,6 +92,10 @@ struct FS_StarNode : public FTableRowBase
 	/** Extra instability on leaps into this node (Act VII ash storms); 0 for the slice chart */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Star Node")
 	float HazardSurcharge = 0.0f;
+
+	/** Battles at this star are fought in this arena; empty = the Lantern Drift */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Star Node")
+	TSoftObjectPtr<UWorld> Arena;
 };
 
 /** A one-way leap lane between two star nodes (DT_LeapRoutes, row name From_To) */
@@ -119,7 +130,8 @@ struct FS_Line
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Line")
 	TMap<E_Background, FText> BackgroundOverride;
 
-	/** Line is skipped unless this story flag is set; None shows it always */
+	/** Line is skipped unless this story flag is set; None shows it always. A line with empty Text is shown only
+	 *  to the backgrounds in BackgroundOverride. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Line")
 	FName RequiredFlag = NAME_None;
 };
@@ -132,6 +144,10 @@ struct FS_Sequence : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sequence")
 	TArray<FS_Line> Lines;
+
+	/** Story flags set when the sequence plays (e.g. CoalitionKeyRecovered) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sequence")
+	TArray<FName> SetFlags;
 };
 
 /** An officer's advice shown in the council screen */
@@ -242,6 +258,16 @@ struct FS_CouncilOption : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Council Option|Effects")
 	TMap<FName, FName> SetStates;
 
+	// ---- Act IX ----
+
+	/** Story flags to clear (the Corsairs rejoin: CorsairsDeparted) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Council Option|Effects")
+	TArray<FName> ClearFlags;
+
+	/** Phantom vessels brought back into the fleet's sync; never more than the hulls not destroyed */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Council Option|Effects")
+	int32 PhantomDelta = 0;
+
 	/** Council (DT_Councils row) to hold right after the outcome lines */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Council Option|Flow")
 	FName NextCouncil = NAME_None;
@@ -299,6 +325,10 @@ struct FS_NodeEvent : public FTableRowBase
 	/** Councils (DT_Councils rows) held here in order; each is held once, when its requirements are met */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Node Event")
 	TArray<FName> Councils;
+
+	/** Ground mission (DT_SurfaceMissions row) offered after the arrival, before the councils */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Node Event")
+	FName SurfaceMission = NAME_None;
 };
 
 /** One kind of enemy (or allied) ship in a battle */
@@ -320,6 +350,26 @@ struct FS_BattleGroup
 	/** Battle is won when every ship of this group is destroyed (empty objective: all enemies) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
 	bool bObjective = false;
+
+	/** The group is fielded only if this story flag is set (None: always) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	FName RequiredFlag = NAME_None;
+
+	/** The group is left out if this story flag is set */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	FName ForbiddenFlag = NAME_None;
+
+	/** The group is fielded only if every one of these campaign states has this value (ExarchStatus = Alive) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	TMap<FName, FName> RequiredStates;
+
+	/** Read the ship count from this campaign state instead of Count (SeverantAllies); missing or not a number: 0 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	FName CountFromState = NAME_None;
+
+	/** Reinforcement wave: enemy groups arrive this many seconds into the battle; 0 = present at the start */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	float ArriveAfterSeconds = 0.0f;
 };
 
 /** A battle definition (DT_Battles) */
@@ -348,9 +398,77 @@ struct FS_Battle : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
 	TArray<FName> WinFlags;
 
+	/** Campaign states set on victory (GraftForgeState = Destroyed) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	TMap<FName, FName> WinStates;
+
+	/** Defend battles: a shorter (or longer) hold when a story flag is set (AnchorageMapped -> 60 s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	TMap<FName, float> HoldSecondsByFlag;
+
 	/** Sequence played back on the bridge after a victory */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
 	FName Debrief = NAME_None;
+
+	/** Sequence played after the debrief of a victory, by the Captain's background (e.g. the Anchorage vault) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	TMap<E_Background, FName> BackgroundAftermath;
+
+	/** The arena this battle is always fought in; empty = the arena of the star it happens at */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	TSoftObjectPtr<UWorld> Arena;
+};
+
+/** DT_CrewProfiles row (row name = the officer's speaker name, e.g. TalaVane): who they are, and whether they are open to romance */
+USTRUCT(BlueprintType)
+struct FS_CrewProfile : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	E_Speaker Officer = E_Speaker::TalaVane;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	FText Role;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	FText Profile;
+
+	/** Open to a romance the Captain chooses to open; a character never forces it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	bool bRomanceable = false;
+
+	/** Why or why not, in their own terms (shown in the roster) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew")
+	FText RomanceNote;
+};
+
+/** DT_CrewTalks row: a private talk with an officer, held as a council (DT_Councils row) once */
+USTRUCT(BlueprintType)
+struct FS_CrewTalk : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	E_Speaker Officer = E_Speaker::TalaVane;
+
+	/** The council (DT_Councils row) the talk plays as */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	FName Council = NAME_None;
+
+	/** Loyalty needed for the talk to be offered (-1000: none) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	int32 MinLoyalty = -1000;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	TArray<FName> RequiredFlags;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	TArray<FName> ForbiddenFlags;
+
+	/** Offered whatever the loyalty (ending a romance is always possible) and held again each time its flags hold */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Crew Talk")
+	bool bAlwaysAvailable = false;
 };
 
 /** A supply shipment on its way from Outpost One */
@@ -360,9 +478,9 @@ struct FS_Shipment
 	GENERATED_BODY()
 
 	/** BioGel, Seeds, Refit or Spire */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Supply")
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Supply")
 	FName Kind;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Supply")
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Supply")
 	int32 ArrivesAfterLeaps = 0;
 };

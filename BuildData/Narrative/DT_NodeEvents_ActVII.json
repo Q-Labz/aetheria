@@ -16,7 +16,8 @@
     "Councils": [
       "Salvage",
       "Echo"
-    ]
+    ],
+    "SurfaceMission": "AshfallConvoy"
   },
   {
     "Name": "GlassSea",
@@ -24,7 +25,8 @@
     "ArrivalFlags": [],
     "Councils": [
       "GlassSeaHail"
-    ]
+    ],
+    "SurfaceMission": "GlassSeaYard"
   },
   {
     "Name": "TetherPoint",
@@ -78,6 +80,7 @@
     "ArrivalFlags": [],
     "Councils": [
       "Records"
-    ]
+    ],
+    "SurfaceMission": "VaultOfRecords"
   }
 ]
