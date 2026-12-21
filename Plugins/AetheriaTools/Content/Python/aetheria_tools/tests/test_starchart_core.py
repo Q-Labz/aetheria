@@ -118,5 +118,47 @@ class ValidationTest(unittest.TestCase):
         self.assertIn("Start node 'Z' does not exist.", core.validate(chart, "Z"))
 
 
+DRIFT = "/Game/Aetheria/Maps/L_Combat_LanternDrift.L_Combat_LanternDrift"
+GRAVEYARD = "/Game/Aetheria/Maps/L_Combat_Graveyard.L_Combat_Graveyard"
+MAPS_DIR = os.path.abspath(os.path.join(BUILD_DATA, "..", "Content", "Aetheria", "Maps"))
+
+
+def combat_levels_on_disk():
+    return {f"/Game/Aetheria/Maps/{n[:-5]}.{n[:-5]}" for n in os.listdir(MAPS_DIR)
+            if n.startswith("L_Combat_") and n.endswith(".umap")}
+
+
+class ArenaTest(unittest.TestCase):
+    def _chart(self, arena):
+        nodes = [{"Name": "A", "NodeID": "A", "Encounter": "Combat", "Arena": arena},
+                 {"Name": "B", "NodeID": "B", "Encounter": "None", "Arena": ""}]
+        routes = [{"Name": "A_B", "FromNode": "A", "ToNode": "B", "BaseCost": "10"},
+                  {"Name": "B_A", "FromNode": "B", "ToNode": "A", "BaseCost": "10"}]
+        return core.build_chart(nodes, routes)
+
+    def test_blank_arena_is_allowed(self):
+        self.assertEqual(core.validate(self._chart(""), "A", arenas={DRIFT}), [])
+        self.assertEqual(core.validate(self._chart("None"), "A", arenas={DRIFT}), [])
+
+    def test_arena_must_be_a_combat_level(self):
+        problems = core.validate(self._chart("/Game/Aetheria/Maps/L_Command.L_Command"), "A")
+        self.assertIn("Node 'A': Arena '/Game/Aetheria/Maps/L_Command.L_Command' is not a combat level "
+                      "(/Game/Aetheria/Maps/L_Combat_*).", problems)
+
+    def test_arena_must_exist(self):
+        problems = core.validate(self._chart(GRAVEYARD), "A", arenas={DRIFT})
+        self.assertIn(f"Node 'A': Arena '{GRAVEYARD}' does not exist.", problems)
+        self.assertEqual(core.validate(self._chart(GRAVEYARD), "A", arenas={DRIFT, GRAVEYARD}), [])
+
+    def test_every_act_names_existing_arenas(self):
+        on_disk = combat_levels_on_disk()
+        for act in ("VII", "VIII", "IX", "X"):
+            chart = load_chart(f"Act{act}/DT_StarNodes_Act{act}.csv", f"Act{act}/DT_LeapRoutes_Act{act}.csv")
+            named = [n["Arena"] for n in chart.nodes.values() if n["Arena"]]
+            self.assertTrue(named, f"Act {act} names no arenas")
+            self.assertEqual([p for p in core.validate(chart, next(iter(chart.nodes)), arenas=on_disk)
+                              if "Arena" in p], [], f"Act {act}")
+
+
 if __name__ == "__main__":
     unittest.main()

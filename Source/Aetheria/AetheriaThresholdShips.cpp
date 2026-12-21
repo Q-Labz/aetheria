@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaThresholdShips.h"
+#include "AetheriaPace.h"
 #include "AetheriaAudio.h"
 #include "AetheriaBeamVFX.h"
 #include "AetheriaFlagship.h"
@@ -57,6 +58,7 @@ void AAetheriaSyncedSquadron::BeginPlay()
 	// not a fleet squadron: none of the fleet's matrix strain or Nix's response bonus applies to it
 	MaxHull = HullPerShip * ShipsInSquadron;
 	AAetheriaShipBase::BeginPlay();
+	HullPerShip *= AetheriaPace::Durability; // the base scaled MaxHull; ships lost stays hull / share
 	BuildFormation(ShipsInSquadron);
 }
 
@@ -194,6 +196,7 @@ void AAetheriaEchoHull::Burst()
 
 AAetheriaYardSentinel::AAetheriaYardSentinel()
 {
+	bCapitalShip = true;
 	DisplayName = FText::FromString(TEXT("Yard sentinel"));
 	Faction = E_Faction::Answerer;
 	TracerColor = AnswererTracer;

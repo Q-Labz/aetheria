@@ -252,6 +252,11 @@ def validate(data):
                         flag = group.get(key, "None")
                         if flag != "None" and not _is_set_somewhere(flag, set_flags):
                             problems.append(f"{where}.Groups[{i}]: {key} '{flag}' is never set.")
+                    arrive = group.get("ArriveAfterSeconds", 0)
+                    if not isinstance(arrive, (int, float)) or arrive < 0:
+                        problems.append(f"{where}.Groups[{i}]: ArriveAfterSeconds must not be negative.")
+                    elif arrive > 0 and group.get("bAllied"):
+                        problems.append(f"{where}.Groups[{i}]: allied groups cannot arrive as a wave (the fleet's 214 ships are fixed).")
                 if row.get("Debrief", "None") not in ("None", *sequences):
                     problems.append(f"{where}: debrief '{row.get('Debrief')}' is not in DT_Sequences.")
                 for bg, sequence in row.get("BackgroundAftermath", {}).items():
@@ -452,7 +457,8 @@ OPTION_DEFAULTS = {
 # Defaults for sequence and battle fields added in Act VIII
 SEQUENCE_DEFAULTS = {"SetFlags": []}
 BATTLE_DEFAULTS = {"BackgroundAftermath": {}, "WinStates": {}, "HoldSecondsByFlag": {}}
-GROUP_DEFAULTS = {"RequiredFlag": "None", "ForbiddenFlag": "None", "RequiredStates": {}, "CountFromState": "None"}
+GROUP_DEFAULTS = {"RequiredFlag": "None", "ForbiddenFlag": "None", "RequiredStates": {}, "CountFromState": "None",
+                  "ArriveAfterSeconds": 0}
 
 
 def to_import_json(rows, table=None):

@@ -14,6 +14,8 @@ class AAetheriaTacticalController;
 class UAetheriaGameInstance;
 class UAetheriaAfterAction;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCinematicEvent, AActor*, Focus);
+
 /**
  *  Runs the Lantern Drift engagement (SLICE_SPEC.md section 10): spawns both fleets at tagged
  *  TargetPoints, opens the battle paused, handles the Chrono Surge, and ends in victory or defeat.
@@ -138,6 +140,35 @@ public:
 	/** Posts a line to the HUD comms log */
 	UFUNCTION(BlueprintCallable, Category="Battle")
 	void Log(E_Speaker Speaker, const FString& Text);
+
+	// ---- Reinforcement waves ----
+
+	/** Seconds since the battle began (counts only while unpaused) */
+	UPROPERTY(BlueprintReadOnly, Category="Battle")
+	float BattleSeconds = 0.0f;
+
+	UFUNCTION(BlueprintPure, Category="Battle")
+	bool HasPendingWaves() const;
+
+	/** Spawns every wave whose time has come */
+	UFUNCTION(BlueprintCallable, Category="Battle")
+	void SpawnDueWaves(float Seconds);
+
+	/** Stages a battle definition: groups present at the start spawn now, waves wait (also used by tests; GI flags
+	    are checked when there is a game instance) */
+	UFUNCTION(BlueprintCallable, Category="Battle")
+	void StageBattle(const FS_Battle& InBattle);
+
+	/** Brings the earliest pending wave in now (the field was cleared before it was due) */
+	UFUNCTION(BlueprintCallable, Category="Battle")
+	void ArriveNextWave();
+
+	/** The beam fired or a capital ship died: a cinematic moment */
+	UPROPERTY(BlueprintAssignable, Category="Battle")
+	FOnCinematicEvent OnCinematicEvent;
+
+	/** Groups held back as waves (indices into Battle.Groups), with their arrival time */
+	TArray<TPair<int32, float>> PendingWaves;
 
 protected:
 

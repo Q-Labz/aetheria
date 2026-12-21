@@ -63,4 +63,8 @@ public:
 
 	UPROPERTY()
 	float Effects = 1.0f;
+
+	/** Close cameras when the beam fires or a capital ship dies */
+	UPROPERTY()
+	bool bCinematicCameras = true;
 };

@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaFlagship.h"
+#include "AetheriaPace.h"
+#include "AetheriaCombatManager.h"
 #include "AetheriaAudio.h"
 #include "Components/AudioComponent.h"
 #include "AetheriaBeamVFX.h"
@@ -17,6 +19,9 @@
 
 AAetheriaFlagship::AAetheriaFlagship()
 {
+	bCapitalShip = true;
+	PointDefenseRange = 900.0f;
+	PointDefenseInterval = 0.25f;
 	DisplayName = FText::FromString(TEXT("The Crystal Dreadnought"));
 	Tags.Add(TEXT("Flagship"));
 
@@ -49,6 +54,7 @@ void AAetheriaFlagship::BeginPlay()
 	}
 
 	Super::BeginPlay();
+	BeamDamage *= AetheriaPace::Durability;
 
 	if (GI)
 	{
@@ -120,6 +126,10 @@ void AAetheriaFlagship::DischargeBeam()
 	const FVector Start = GetMuzzle()->GetComponentLocation();
 	const FVector End = Start + BeamDir * BeamLength;
 	ChargeAudio = nullptr;
+	if (AAetheriaCombatManager* Battle = Cast<AAetheriaCombatManager>(Manager))
+	{
+		Battle->OnCinematicEvent.Broadcast(this);
+	}
 	AetheriaAudio::PlayAt(this, TEXT("S_Beam_Fire"), Start, AetheriaAudio::ERange::Battle, 0.8f);
 
 	TArray<FHitResult> Hits;

@@ -44,6 +44,62 @@ bool FAetheriaShipVFXNullSafeTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Dead ship takes no further damage"), Ship->TakeDamage(10000.0f, FDamageEvent(), nullptr, nullptr), 0.0f);
 	}
 
+	// a capital ship with every effect unset: falls below 40 %, then dies, with no effect attached and no error
+	AAetheriaShipBase* Capital = World->SpawnActor<AAetheriaShipBase>(FVector(3000.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (TestNotNull(TEXT("Capital spawned"), Capital))
+	{
+		Capital->bCapitalShip = true;
+		Capital->Shield = 0.0f;
+		Capital->Hull = Capital->MaxHull * 0.5f;
+		Capital->TakeDamage(Capital->MaxHull * 0.2f, FDamageEvent(), nullptr, nullptr);
+		TArray<UNiagaraComponent*> Attached;
+		Capital->GetComponents(Attached);
+		TestEqual(TEXT("No effect attached when none is set"), Attached.Num(), 0);
+		Capital->TakeDamage(1.0e6f, FDamageEvent(), nullptr, nullptr);
+		TestFalse(TEXT("Capital dies with no shockwave or shake set"), Capital->IsAlive());
+	}
+
+	// with a trail and smoke set: the trail attaches at spawn, the smoke once below 40 % and only once,
+	// and both stop when the ship dies
+	UNiagaraSystem* Trail = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/NiagaraExamples/FX_Weapons/Trails/NS_SimpleRibbonTrail.NS_SimpleRibbonTrail"));
+	UNiagaraSystem* Smoke = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/NiagaraExamples/FX_Smoke/NS_Smoke_Plume.NS_Smoke_Plume"));
+	if (TestNotNull(TEXT("Trail effect loads"), Trail) && TestNotNull(TEXT("Smoke effect loads"), Smoke))
+	{
+		AAetheriaShipBase* Dressed = World->SpawnActorDeferred<AAetheriaShipBase>(AAetheriaShipBase::StaticClass(),
+			FTransform(FVector(-3000.0f, 0.0f, 0.0f)));
+		Dressed->EngineTrailFX = Trail;
+		Dressed->DamageSmokeFX = Smoke;
+		Dressed->FinishSpawning(FTransform(FVector(-3000.0f, 0.0f, 0.0f)));
+		if (!Dressed->HasActorBegunPlay())
+		{
+			Dressed->DispatchBeginPlay();
+		}
+		auto Effects = [Dressed]()
+		{
+			TArray<UNiagaraComponent*> Found;
+			Dressed->GetComponents(Found);
+			return Found;
+		};
+		TestEqual(TEXT("Trail attached at spawn"), Effects().Num(), 1);
+
+		Dressed->Shield = 0.0f;
+		Dressed->Hull = Dressed->MaxHull;
+		Dressed->TakeDamage(Dressed->MaxHull * 0.3f, FDamageEvent(), nullptr, nullptr);
+		TestEqual(TEXT("No smoke above 40 %"), Effects().Num(), 1);
+		Dressed->TakeDamage(Dressed->MaxHull * 0.4f, FDamageEvent(), nullptr, nullptr);
+		TestEqual(TEXT("Smoke attached below 40 %"), Effects().Num(), 2);
+		Dressed->TakeDamage(Dressed->MaxHull * 0.1f, FDamageEvent(), nullptr, nullptr);
+		TestEqual(TEXT("Smoke attached only once"), Effects().Num(), 2);
+
+		Dressed->TakeDamage(1.0e6f, FDamageEvent(), nullptr, nullptr);
+		bool bAnyActive = false;
+		for (UNiagaraComponent* Effect : Effects())
+		{
+			bAnyActive |= Effect->IsActive();
+		}
+		TestFalse(TEXT("Trail and smoke stop on death"), bAnyActive);
+	}
+
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;

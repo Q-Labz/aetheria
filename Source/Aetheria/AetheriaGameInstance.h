@@ -234,6 +234,19 @@ public:
 	/** True for the companions recruited from rescues */
 	static bool IsCompanion(E_Speaker Who);
 
+	/** The arena for a battle at a star: the battle's own, else the star's, else the Lantern Drift; never a missing level */
+	UFUNCTION(BlueprintPure, Category="Battle")
+	TSoftObjectPtr<UWorld> ResolveArena(FName Battle, FName Node) const;
+
+	/** Tests: arena paths by "Battle:<id>" / "Node:<id>", consulted before the tables */
+	TMap<FString, FString> ArenaOverridesForTest;
+
+	UFUNCTION(BlueprintPure, Category="Settings")
+	bool CinematicCamerasEnabled() const;
+
+	UFUNCTION(BlueprintCallable, Category="Settings")
+	void SetCinematicCameras(bool bOn);
+
 	// ---- Data ----
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Data")

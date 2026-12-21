@@ -13,6 +13,8 @@
 
 namespace AetheriaHUD
 {
+	const TCHAR* CommandControls = TEXT("LMB select · Shift+LMB add · RMB move/attack · SPACE pause · Q beam · E surge · 1–3 groups · WASD pan · Wheel zoom · F take the helm");
+
 	void ShowWidget(UWidget* Widget, bool bVisible)
 	{
 		if (Widget)
@@ -53,7 +55,7 @@ void UAetheriaCombatHUD::NativeConstruct()
 	SetTextIfPresent(AimBanner, TEXT("DESIGNATE PRISMATIC BEAM VECTOR — LEFT CLICK"));
 	SetTextIfPresent(BeamLabel, TEXT("PRISMATIC STELLAR BEAM [Q]"));
 	SetTextIfPresent(ChronoLabel, TEXT("CHRONO SURGE [E]"));
-	SetTextIfPresent(ControlsText, TEXT("LMB select · Shift+LMB add · RMB move/attack · SPACE pause · Q beam · E surge · 1–3 groups · WASD pan · Wheel zoom"));
+	SetTextIfPresent(ControlsText, CommandControls);
 
 	ShowWidget(PauseBanner, false);
 	ShowWidget(AimBanner, false);
@@ -157,4 +159,30 @@ void UAetheriaCombatHUD::Refresh()
 
 	SetTextIfPresent(GroupsText, FString::Printf(TEXT("%s\n%s\n%s"),
 		*ShipCard(1, PC->Flagship), *ShipCard(2, PC->Squadron1), *ShipCard(3, PC->Squadron2)));
+}
+
+void UAetheriaCombatHUD::SetHelmMode(bool bHelm)
+{
+	using namespace AetheriaHUD;
+	bHelmMode = bHelm;
+	ShowWidget(HelmPanel, bHelm);
+	ShowWidget(Crosshair, bHelm);
+	ShowWidget(ThrottleBar, bHelm);
+	ShowWidget(GroupCards, !bHelm);
+	ShowWidget(GroupsText, !bHelm);
+	if (!bHelm)
+	{
+		SetTextIfPresent(ControlsText, AetheriaHUD::CommandControls);
+	}
+}
+
+void UAetheriaCombatHUD::SetThrottle(float Throttle)
+{
+	if (ThrottleBar)
+	{
+		ThrottleBar->SetPercent(Throttle);
+	}
+	const TCHAR* Setting = Throttle >= 0.99f ? TEXT("FULL AHEAD") : (Throttle >= 0.49f ? TEXT("HALF AHEAD") : TEXT("ALL STOP"));
+	AetheriaHUD::SetTextIfPresent(ControlsText, FString::Printf(
+		TEXT("HELM · %s · W/S throttle · A/D rudder · LMB main guns · Q beam at crosshair · F command view · SPACE pause"), Setting));
 }

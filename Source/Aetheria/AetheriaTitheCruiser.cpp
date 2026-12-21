@@ -7,6 +7,9 @@
 
 AAetheriaTitheCruiser::AAetheriaTitheCruiser()
 {
+	bCapitalShip = true;
+	MissileSalvo = 2;
+	MissileInterval = 6.0f;
 	DisplayName = FText::FromString(TEXT("Picket Cruiser 'Tithe of Sector 7'"));
 	Faction = E_Faction::VanceRemnant;
 	bTargetsFlagship = true;

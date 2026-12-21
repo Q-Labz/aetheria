@@ -323,7 +323,8 @@
         "RequiredFlag": "None",
         "ForbiddenFlag": "None",
         "RequiredStates": {},
-        "CountFromState": "None"
+        "CountFromState": "None",
+        "ArriveAfterSeconds": 50
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_CorsairGunship.BP_CorsairGunship_C",
@@ -424,13 +425,24 @@
     "Groups": [
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_EchoHull.BP_EchoHull_C",
-        "Count": 16,
+        "Count": 8,
         "bAllied": false,
         "bObjective": false,
         "RequiredFlag": "None",
         "ForbiddenFlag": "None",
         "RequiredStates": {},
         "CountFromState": "None"
+      },
+      {
+        "ShipClass": "/Game/Aetheria/Ships/BP_EchoHull.BP_EchoHull_C",
+        "Count": 8,
+        "bAllied": false,
+        "bObjective": false,
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None",
+        "RequiredStates": {},
+        "CountFromState": "None",
+        "ArriveAfterSeconds": 35
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_EmitterFrigate.BP_EmitterFrigate_C",

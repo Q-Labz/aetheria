@@ -99,9 +99,16 @@
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",
-        "Count": 6,
+        "Count": 3,
         "bAllied": false,
         "bObjective": false
+      },
+      {
+        "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",
+        "Count": 3,
+        "bAllied": false,
+        "bObjective": false,
+        "ArriveAfterSeconds": 60
       }
     ],
     "HoldSeconds": 0.0,
@@ -145,7 +152,8 @@
         "ShipClass": "/Game/Aetheria/Ships/BP_ChoirSkiff.BP_ChoirSkiff_C",
         "Count": 4,
         "bAllied": false,
-        "bObjective": false
+        "bObjective": false,
+        "ArriveAfterSeconds": 45
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_EmitterFrigate.BP_EmitterFrigate_C",
@@ -325,9 +333,16 @@
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",
-        "Count": 6,
+        "Count": 3,
         "bAllied": false,
         "bObjective": false
+      },
+      {
+        "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",
+        "Count": 3,
+        "bAllied": false,
+        "bObjective": false,
+        "ArriveAfterSeconds": 50
       }
     ],
     "HoldSeconds": 0.0,

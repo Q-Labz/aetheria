@@ -63,6 +63,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Camera")
 	void Zoom(float Axis);
 
+	/** Follows Target from behind and above (the helm view); null = back to the command view */
+	UFUNCTION(BlueprintCallable, Category="Camera")
+	void SetHelmTarget(AActor* Target);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera|Helm")
+	float HelmArmLength = 4200.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera|Helm")
+	float HelmPitch = -18.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera|Helm")
+	float BlendSeconds = 0.5f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> HelmTarget;
+
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
