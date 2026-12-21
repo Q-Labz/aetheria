@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaTacticalController.h"
+#include "AetheriaTacticalRules.h"
 #include "AetheriaCombatHUD.h"
 #include "AetheriaCombatManager.h"
 #include "AetheriaCommandPawn.h"
@@ -199,7 +200,11 @@ void AAetheriaTacticalController::PlayerTick(float DeltaTime)
 		}
 		else
 		{
-			Flagship->HelmAim = CursorToPlane();
+			// the cinematic camera is not the Captain's view: hold the aim until it hands back
+			if (!AetheriaTactical::SwallowsClick(bInCinematic, GetWorld()->GetRealTimeSeconds(), CinematicEndsAt))
+			{
+				Flagship->HelmAim = CursorToPlane();
+			}
 			if (HUD)
 			{
 				HUD->SetThrottle(Flagship->HelmThrottle);
@@ -331,6 +336,14 @@ void AAetheriaTacticalController::OnSelect()
 	{
 		return; // at the helm the left button is the trigger
 	}
+	if (AetheriaTactical::SwallowsClick(bInCinematic, GetWorld()->GetRealTimeSeconds(), CinematicEndsAt))
+	{
+		if (bInCinematic)
+		{
+			EndCinematic(); // the click hands the view back; it is not an order aimed through the cinematic camera
+		}
+		return;
+	}
 	if (bAimingBeam)
 	{
 		AAetheriaShipBase* Target = ShipUnderCursor();
@@ -388,10 +401,26 @@ void AAetheriaTacticalController::OnCommand()
 	{
 		return;
 	}
+	if (AetheriaTactical::SwallowsClick(bInCinematic, GetWorld()->GetRealTimeSeconds(), CinematicEndsAt))
+	{
+		if (bInCinematic)
+		{
+			EndCinematic();
+		}
+		return;
+	}
 	PruneSelection();
 	if (Selected.Num() == 0)
 	{
 		return;
+	}
+
+	// an order to the flagship while paused from the helm is the Captain's choice: keep it, and stay in command view
+	const bool bFlagshipOrdered = Flagship && Selected.Contains(Flagship);
+	if (bResumeAtHelm && !AetheriaTactical::ResumeAtHelm(bResumeAtHelm, bFlagshipOrdered))
+	{
+		bResumeAtHelm = false;
+		Log(E_Speaker::VexAI, TEXT("Flagship orders received. Command view retained on resume."));
 	}
 
 	AAetheriaShipBase* Target = ShipUnderCursor();
@@ -644,9 +673,18 @@ void AAetheriaTacticalController::EndCinematic()
 {
 	// always restores, whatever ended it
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.0f);
-	if (bInCinematic && PlayerCameraManager && GetPawn())
+	if (bInCinematic)
 	{
-		SetViewTargetWithBlend(GetPawn(), 0.3f);
+		if (UWorld* World = GetWorld())
+		{
+			CinematicEndsAt = World->GetRealTimeSeconds();   // clicks are held for the blend back from here
+		}
+		// with no pawn there is nothing to hand the view back to (pointing it at the controller itself recurses
+		// through ClientSetViewTarget and overflows the stack); the camera actor is still destroyed below
+		if (PlayerCameraManager && GetPawn())
+		{
+			SetViewTargetWithBlend(GetPawn(), float(AetheriaTactical::CinematicBlendBack));
+		}
 	}
 	bInCinematic = false;
 	CinematicFocus = nullptr;

@@ -13,6 +13,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+#include "AetheriaTacticalRules.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -320,6 +321,17 @@ bool FBattleCinematicTest::RunTest(const FString& Parameters)
 	GI->SetCinematicCameras(false);
 	TestFalse(TEXT("Switched off"), GI->CinematicCamerasEnabled());
 	GI->SetCinematicCameras(true);
+
+	// a click while the cinematic camera holds the view (or blends back from it) is never read as an order
+	TestTrue(TEXT("Click during a cinematic is swallowed"), AetheriaTactical::SwallowsClick(true, 50.0, 0.0));
+	TestTrue(TEXT("Click while blending back is swallowed"), AetheriaTactical::SwallowsClick(false, 50.1, 50.0));
+	TestFalse(TEXT("Click after the blend lands"), AetheriaTactical::SwallowsClick(false, 50.5, 50.0));
+	TestFalse(TEXT("Click with no cinematic ever played lands"), AetheriaTactical::SwallowsClick(false, 0.1, -1000.0));
+
+	// paused from the helm: the helm is retaken on resume unless the Captain gave the flagship orders meanwhile
+	TestTrue(TEXT("Helm retaken when no flagship order"), AetheriaTactical::ResumeAtHelm(true, false));
+	TestFalse(TEXT("Flagship order during the pause keeps the command view"), AetheriaTactical::ResumeAtHelm(true, true));
+	TestFalse(TEXT("Never taken when it was not held"), AetheriaTactical::ResumeAtHelm(false, false));
 	return true;
 }
 
