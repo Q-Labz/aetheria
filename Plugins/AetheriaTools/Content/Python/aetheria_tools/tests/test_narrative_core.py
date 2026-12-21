@@ -122,6 +122,50 @@ class NarrativeCoreTest(unittest.TestCase):
         battle["BackgroundAftermath"]["GuildEngineer"] = "VIII_Vault_Missing"
         self.assertIn("aftermath 'VIII_Vault_Missing'", "\n".join(core.validate(data)))
 
+    # ---- crew bonds and side quests ----
+
+    def test_romanceable_profiles_are_tala_and_jax(self):
+        open_ = sorted(r["Name"] for r in self.data["DT_CrewProfiles"] if r.get("bRomanceable"))
+        self.assertEqual(open_, ["JaxMercer", "TalaVane"])
+        for r in self.data["DT_CrewProfiles"]:
+            self.assertTrue(r.get("RomanceNote"), r["Name"])
+
+    def test_talk_with_unknown_council_is_reported(self):
+        data = copy.deepcopy(self.data)
+        data["DT_CrewTalks"][0]["Council"] = "NoSuchCouncil"
+        self.assertTrue(any("NoSuchCouncil" in p for p in core.validate(data)))
+
+    def test_romance_option_needs_a_romanceable_profile(self):
+        data = copy.deepcopy(self.data)
+        next(r for r in data["DT_CrewProfiles"] if r["Name"] == "TalaVane")["bRomanceable"] = False
+        self.assertTrue(any("not open to romance" in p for p in core.validate(data)))
+
+    def test_romanceable_officer_needs_an_always_available_end_talk(self):
+        data = copy.deepcopy(self.data)
+        data["DT_CrewTalks"] = [r for r in data["DT_CrewTalks"] if r["Name"] != "TalaEnd"]
+        self.assertTrue(any("no way to end" in p for p in core.validate(data)))
+
+    def test_ending_a_bond_costs_no_loyalty(self):
+        data = copy.deepcopy(self.data)
+        end = next(o for o in data["DT_Council_Talk_TalaEnd"] if "Romance_TalaVane_Ended" in o.get("SetFlags", []))
+        end["LoyaltyDeltas"] = {"TalaVane": -5}
+        self.assertTrue(any("costs loyalty" in p for p in core.validate(data)))
+
+    def test_bond_opening_option_is_never_the_only_option(self):
+        data = copy.deepcopy(self.data)
+        data["DT_Council_Talk_TalaTrusting"] = [o for o in data["DT_Council_Talk_TalaTrusting"]
+                                                if "Romance_TalaVane_Active" in o.get("SetFlags", [])]
+        self.assertTrue(any("only option" in p for p in core.validate(data)))
+
+    def test_side_quests_are_marked_and_attached(self):
+        rows = {r["Name"]: r for r in self.data["DT_SurfaceMissions"]}
+        for name in ("AshfallConvoy", "GlassSeaYard"):
+            self.assertTrue(rows[name].get("bSideQuest"), name)
+        self.assertFalse(rows["VaultOfRecords"].get("bSideQuest", False))
+        nodes = {r["Name"]: r for r in self.data["DT_NodeEvents_ActVII"]}
+        self.assertEqual(nodes["AshfallVerge"]["SurfaceMission"], "AshfallConvoy")
+        self.assertEqual(nodes["GlassSea"]["SurfaceMission"], "GlassSeaYard")
+
     def test_vault_scene_by_background(self):
         # ACT_VIII §4.5: the key is in the vault for Synod Envoy and Guild Engineer only
         battle = next(r for r in self.data["DT_Battles"] if r["Name"] == "E3_Infiltration")

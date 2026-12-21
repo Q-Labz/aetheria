@@ -9,5 +9,29 @@
     "DescendedFlag": "VaultDescended",
     "FoughtFlag": "VaultRouteFought",
     "QuietFlag": "VaultRouteQuiet"
+  },
+  {
+    "Name": "AshfallConvoy",
+    "Title": "Salvage Rights: the convoy",
+    "bSideQuest": true,
+    "Level": "/Game/Aetheria/Maps/L_Surface_AshfallConvoy.L_Surface_AshfallConvoy",
+    "LandingSequence": "AshfallConvoy_Landing",
+    "DebriefFought": "AshfallConvoy_Debrief_Fought",
+    "DebriefQuiet": "AshfallConvoy_Debrief_Quiet",
+    "DescendedFlag": "ConvoyWalked",
+    "FoughtFlag": "None",
+    "QuietFlag": "None"
+  },
+  {
+    "Name": "GlassSeaYard",
+    "Title": "The Drowned Yard",
+    "bSideQuest": true,
+    "Level": "/Game/Aetheria/Maps/L_Surface_GlassSeaYard.L_Surface_GlassSeaYard",
+    "LandingSequence": "GlassSeaYard_Landing",
+    "DebriefFought": "GlassSeaYard_Debrief_Fought",
+    "DebriefQuiet": "GlassSeaYard_Debrief_Quiet",
+    "DescendedFlag": "DrownedYardWalked",
+    "FoughtFlag": "None",
+    "QuietFlag": "None"
   }
 ]

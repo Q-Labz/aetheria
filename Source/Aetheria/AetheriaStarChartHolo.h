@@ -124,6 +124,10 @@ public:
 	/** What hovering a star does; NAME_None clears. Broadcasts and chirps only when the star changes */
 	void SetHovered(FName NodeID);
 
+	/** Shows a landing marker over each star with a landing on offer */
+	void RefreshMarkers(const UAetheriaGameInstance* Campaign);
+	bool HasMarker(FName NodeID) const;
+
 	bool IsLeaping() const;
 	int32 GetNodeCount() const;
 	int32 GetBeamCount() const;
@@ -153,6 +157,9 @@ private:
 
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UTextRenderComponent>> Labels;
+
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UStaticMeshComponent>> Markers;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Beams;

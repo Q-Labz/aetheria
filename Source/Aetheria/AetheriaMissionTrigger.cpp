@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaMissionTrigger.h"
+#include "EngineUtils.h"
 #include "AetheriaArchiveSentry.h"
 #include "AetheriaCaptainCharacter.h"
 #include "AetheriaMissionDirector.h"
@@ -159,7 +160,21 @@ void AAetheriaMissionInteractable::OnInteract()
 		return;
 	}
 
-	// RetrieveCore: only once a route was chosen at the fork (a fall into the shaft is not a route)
+	// RetrieveCore. A level with no fork: the route is how the Captain came, seen or unseen
+	if (!Director->bHasFork && Director->GetRoute() == E_SurfaceRoute::None)
+	{
+		bool bSeen = false;
+		if (Director->Sentries.Num() > 0)
+		{
+			for (const AAetheriaArchiveSentry* Sentry : Director->Sentries) { bSeen |= Sentry && Sentry->bHasSeenCaptain; }
+		}
+		else
+		{
+			for (TActorIterator<AAetheriaArchiveSentry> It(GetWorld()); It; ++It) { bSeen |= It->bHasSeenCaptain; }
+		}
+		Director->LockRoute(bSeen ? E_SurfaceRoute::Fought : E_SurfaceRoute::Quiet);
+	}
+	// ...otherwise only once a route was chosen at the fork (a fall into the shaft is not a route)
 	if (Director->GetRoute() == E_SurfaceRoute::None)
 	{
 		Tags.AddUnique(TEXT("Interactable"));

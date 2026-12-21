@@ -485,7 +485,9 @@ void UAetheriaStarMap::BuildDefaultLayout()
 	RuptureWarning = MakeText(WidgetTree, TEXT("RuptureWarning"), FString(), 13, Red, true);
 	AddToBox(Box, RuptureWarning, FMargin(0.0f, 4.0f));
 	AdvisorBark = MakeText(WidgetTree, TEXT("AdvisorBark"), FString(), 13, Amber, true);
-	AddToBox(Box, AdvisorBark, FMargin(0.0f, 10.0f, 0.0f, 16.0f));
+	AddToBox(Box, AdvisorBark, FMargin(0.0f, 10.0f, 0.0f, 6.0f));
+	LandingLine = MakeText(WidgetTree, TEXT("LandingLine"), FString(), 13, Cyan, true);
+	AddToBox(Box, LandingLine, FMargin(0.0f, 0.0f, 0.0f, 10.0f));
 
 	LeapButton = MakeButton(WidgetTree, TEXT("LeapButton"), TEXT("EXECUTE STELLAR LEAP"), 14);
 	ChartButton = MakeButton(WidgetTree, TEXT("ChartButton"), TEXT("LYRA: CHART ROUTE"));
@@ -493,7 +495,8 @@ void UAetheriaStarMap::BuildDefaultLayout()
 	HoldButton = MakeButton(WidgetTree, TEXT("HoldButton"), TEXT("HOLD STATION (−10 / Pursuit +1)"));
 	RecalButton = MakeButton(WidgetTree, TEXT("RecalButton"), TEXT("SPIRE RECALIBRATION (−40)"));
 	TreatButton = MakeButton(WidgetTree, TEXT("TreatButton"), TEXT("DR. THORNE: TREAT INJURED"));
-	for (UButton* Button : { LeapButton.Get(), ChartButton.Get(), VentButton.Get(), HoldButton.Get(), RecalButton.Get(), TreatButton.Get() })
+	CrewButton = MakeButton(WidgetTree, TEXT("CrewButton"), TEXT("THE CREW"));
+	for (UButton* Button : { LeapButton.Get(), ChartButton.Get(), VentButton.Get(), HoldButton.Get(), RecalButton.Get(), TreatButton.Get(), CrewButton.Get() })
 	{
 		AddToBox(Box, Button, FMargin(0.0f, 3.0f));
 	}
@@ -589,6 +592,7 @@ void UAetheriaStarMap::NativeConstruct()
 	if (HoldButton) { HoldButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleHold); }
 	if (RecalButton) { RecalButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleRecalibrate); }
 	if (TreatButton) { TreatButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleTreat); }
+	if (CrewButton) { CrewButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleCrew); }
 	if (OrderBioGelButton) { OrderBioGelButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleOrderBioGel); }
 	if (OrderSeedsButton) { OrderSeedsButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleOrderSeeds); }
 	if (OrderRefitButton) { OrderRefitButton->OnClicked.AddUniqueDynamic(this, &UAetheriaStarMap::HandleOrderRefit); }
@@ -657,6 +661,14 @@ void UAetheriaStarMap::Refresh()
 		{
 			NodeDesc->SetText(Node->Description);
 		}
+	}
+	if (LandingLine)
+	{
+		const FName Landing = GI->LandingAvailable(Shown);
+		const FS_SurfaceMission* Mission = Landing.IsNone() ? nullptr : GI->GetSurfaceMission(Landing);
+		LandingLine->SetText(Mission
+			? FText::FromString(FString::Printf(TEXT("%s: %s"), Mission->bSideQuest ? TEXT("SIDE LANDING AVAILABLE") : TEXT("LANDING AVAILABLE"), *Mission->Title.ToString()))
+			: FText::GetEmpty());
 	}
 
 	float Cost = 0.0f, Projected = GI->Instability;
@@ -1397,4 +1409,16 @@ void UAetheriaStarMap::HandleHoloStarClicked(FName NodeID)
 
 void UAetheriaStarMap::HandleHoloStarHovered(FName NodeID)
 {
+}
+
+void UAetheriaStarMap::HandleCrew()
+{
+	if (bBusy)
+	{
+		return;
+	}
+	if (AAetheriaCommandController* PC = Cast<AAetheriaCommandController>(GetOwningPlayer()))
+	{
+		PC->ShowCrewRoster();
+	}
 }

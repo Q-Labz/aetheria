@@ -20,6 +20,13 @@ void UAetheriaSurfaceOffer::Setup(FName MissionID)
 		if (const FS_SurfaceMission* Row = GI->GetSurfaceMission(MissionID); Row && !Row->Title.IsEmpty())
 		{
 			Title = Row->Title;
+			if (Row->bSideQuest && PullBackButton)
+			{
+				if (UTextBlock* Label = Cast<UTextBlock>(PullBackButton->GetChildAt(0)))
+				{
+					Label->SetText(FText::FromString(TEXT("PULL BACK  -  hold course")));
+				}
+			}
 		}
 	}
 	if (TitleText)

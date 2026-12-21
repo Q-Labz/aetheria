@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaCommandController.h"
+#include "AetheriaCrewRoster.h"
 #include "AetheriaStarChartHolo.h"
 #include "AetheriaSurfaceOffer.h"
 #include "AetheriaBridgeDirector.h"
@@ -328,6 +329,10 @@ void AAetheriaCommandController::OnSequenceDone()
 			ContinueNode(); // the offer stays open for a later visit; nothing is declined on the player's behalf
 		}
 	}
+	else if (After == TEXT("ToMap"))
+	{
+		ShowStarMap();
+	}
 	else if (After == TEXT("CouncilIntro"))
 	{
 		const FName Council = PendingNextCouncil;
@@ -552,6 +557,24 @@ void AAetheriaCommandController::OnCouncilChosen(FName Council, const FS_Council
 	}
 	PendingNextCouncil = Opt.NextCouncil;
 	PendingStartBattle = Opt.StartBattle;
+	// a crew talk is held from the star map and goes back to it: it never resumes the node's flow
+	// (a pending council or landing pitch at the fleet's star would otherwise take over after a private talk)
+	bool bTalk = false;
+	if (const UDataTable* Talks = GI ? GI->GetCrewTalks() : nullptr)
+	{
+		for (const FName& Name : Talks->GetRowNames())
+		{
+			const FS_CrewTalk* Talk = Talks->FindRow<FS_CrewTalk>(Name, TEXT("OnCouncilChosen"), false);
+			bTalk |= Talk && Talk->Council == Council;
+		}
+	}
+	if (bTalk)
+	{
+		PendingNextCouncil = NAME_None;
+		PendingStartBattle = NAME_None;
+		PlayLines(Opt.Outcome, TEXT("ToMap"));
+		return;
+	}
 	PlayLines(Opt.Outcome, TEXT("AfterCouncil"));
 }
 
@@ -879,4 +902,35 @@ void AAetheriaCommandController::ReturnFromSurface()
 	{
 		ContinueNode();
 	}
+}
+
+// ---- Crew bonds (stubs) ----
+
+void AAetheriaCommandController::ShowCrewRoster()
+{
+	UWidgetLayoutLibrary::RemoveAllWidgets(this);
+	ShowShot(Director ? Director->CouncilShot : NAME_None); // also takes the chart out of reach behind the roster
+	if (UAetheriaCrewRoster* Roster = CreateWidget<UAetheriaCrewRoster>(this, UAetheriaCrewRoster::StaticClass()))
+	{
+		Roster->AddToViewport();
+		Roster->Setup();
+		FocusWidget(Roster);
+	}
+}
+
+void AAetheriaCommandController::OpenCrewTalk(FName Talk)
+{
+	const UDataTable* Talks = GI ? GI->GetCrewTalks() : nullptr;
+	const FS_CrewTalk* Row = Talks ? Talks->FindRow<FS_CrewTalk>(Talk, TEXT("OpenCrewTalk"), false) : nullptr;
+	if (!Row || !GI->AvailableCrewTalks(Row->Officer).Contains(Talk))
+	{
+		ShowStarMap();
+		return;
+	}
+	if (Row->bAlwaysAvailable)
+	{
+		// held again whenever its flags hold (ending a bond is always possible)
+		GI->StoryFlags.Remove(FName(*(TEXT("Council_") + Row->Council.ToString())));
+	}
+	ShowDataCouncil(Row->Council); // after the outcome the node flow ends on the star map
 }

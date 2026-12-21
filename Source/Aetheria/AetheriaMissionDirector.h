@@ -36,6 +36,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mission")
 	TArray<TObjectPtr<AAetheriaArchiveSentry>> Sentries;
 
+	/** False for a level with no route fork (side quests): the core needs no route, and the route is set there
+	 *  by whether any sentry saw the Captain */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mission")
+	bool bHasFork = true;
+
 	/** First checkpoint (the landing) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mission")
 	TObjectPtr<AActor> StartCheckpoint;
