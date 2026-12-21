@@ -67,6 +67,28 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="Input")
 	TObjectPtr<UInputAction> ZoomAction;
 
+	UPROPERTY(EditDefaultsOnly, Category="Input")
+	TObjectPtr<UInputAction> TakeHelmAction;
+
+	UPROPERTY(EditDefaultsOnly, Category="Input")
+	TObjectPtr<UInputAction> ThrottleAction;
+
+	UPROPERTY(EditDefaultsOnly, Category="Input")
+	TObjectPtr<UInputAction> TurnAction;
+
+	UPROPERTY(EditDefaultsOnly, Category="Input")
+	TObjectPtr<UInputAction> FireAction;
+
+	/** Cinematic moment length in real seconds, and the time dilation during it */
+	UPROPERTY(EditDefaultsOnly, Category="Cinematic")
+	float CinematicSeconds = 2.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Cinematic")
+	float CinematicDilation = 0.35f;
+
+	UPROPERTY(EditDefaultsOnly, Category="Cinematic")
+	float CinematicCooldown = 10.0f;
+
 	UPROPERTY(EditDefaultsOnly, Category="UI")
 	TSoftClassPtr<UAetheriaCombatHUD> HUDClass;
 
@@ -134,7 +156,54 @@ public:
 
 	virtual void PlayerTick(float DeltaTime) override;
 
+	// ---- Helm ----
+
+	/** Takes or leaves the Dreadnought's helm */
+	UFUNCTION(BlueprintCallable, Category="Helm")
+	void SetHelm(bool bAtHelm);
+
+	UFUNCTION(BlueprintPure, Category="Helm")
+	bool IsAtHelm() const { return bAtHelm; }
+
+	// ---- Cinematic moments ----
+
+	UFUNCTION(BlueprintPure, Category="Cinematic")
+	bool CanPlayCinematic(double RealNow) const;
+
+	UFUNCTION(BlueprintCallable, Category="Cinematic")
+	void PlayCinematic(AActor* Focus);
+
+	UFUNCTION(BlueprintCallable, Category="Cinematic")
+	void EndCinematic();
+
+	UPROPERTY(BlueprintReadOnly, Category="Cinematic")
+	bool bInCinematic = false;
+
+	double LastCinematicRealTime = -1000.0;
+
 protected:
+
+	bool bAtHelm = false;
+	/** Paused from the helm: return to it on resume */
+	bool bResumeAtHelm = false;
+	double CinematicEndsAt = 0.0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> CinematicCamera;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> CinematicFocus;
+
+	void OnTakeHelm();
+	void OnThrottle(const FInputActionValue& Value);
+	void OnTurn(const FInputActionValue& Value);
+	void OnFirePressed();
+	void OnFireReleased();
+	void OnAnyKeyDuringCinematic();
+
+	UFUNCTION()
+	void HandleCinematicEvent(AActor* Focus);
+
 
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;

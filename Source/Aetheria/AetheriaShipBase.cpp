@@ -467,3 +467,9 @@ float AAetheriaShipBase::GetGameTime() const
 	const UWorld* World = GetWorld();
 	return World ? World->GetTimeSeconds() : 0.0f;
 }
+
+// ---- Epic battles (stubs until Task 2/3) ----
+void AAetheriaShipBase::FireAtPoint(const FVector& Point) {}
+void AAetheriaShipBase::HelmMove(float DeltaSeconds) {}
+void AAetheriaShipBase::MissileTick(float DeltaSeconds) {}
+void AAetheriaShipBase::PointDefenseTick(float DeltaSeconds) {}

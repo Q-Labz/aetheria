@@ -158,3 +158,6 @@ void UAetheriaCombatHUD::Refresh()
 	SetTextIfPresent(GroupsText, FString::Printf(TEXT("%s\n%s\n%s"),
 		*ShipCard(1, PC->Flagship), *ShipCard(2, PC->Squadron1), *ShipCard(3, PC->Squadron2)));
 }
+
+void UAetheriaCombatHUD::SetHelmMode(bool bHelm) { bHelmMode = bHelm; }
+void UAetheriaCombatHUD::SetThrottle(float Throttle) {}

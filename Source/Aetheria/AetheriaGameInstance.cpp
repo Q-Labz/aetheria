@@ -1082,3 +1082,8 @@ TArray<E_Speaker> UAetheriaGameInstance::CompanionsAboard() const
 	return Out;
 }
 bool UAetheriaGameInstance::IsCompanion(E_Speaker Who) { return Who == E_Speaker::WrenHollis || Who == E_Speaker::BrotherOstrin; }
+
+// ---- Epic battles (stubs until Task 5/6) ----
+TSoftObjectPtr<UWorld> UAetheriaGameInstance::ResolveArena(FName Battle, FName Node) const { return TSoftObjectPtr<UWorld>(); }
+bool UAetheriaGameInstance::CinematicCamerasEnabled() const { return false; }
+void UAetheriaGameInstance::SetCinematicCameras(bool bOn) {}

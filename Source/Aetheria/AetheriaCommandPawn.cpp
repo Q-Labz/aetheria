@@ -64,3 +64,5 @@ void AAetheriaCommandPawn::Zoom(float Axis)
 {
 	SpringArm->TargetArmLength = FMath::Clamp(SpringArm->TargetArmLength - Axis * ZoomStep, MinArmLength, MaxArmLength);
 }
+
+void AAetheriaCommandPawn::SetHelmTarget(AActor* Target) { HelmTarget = Target; }

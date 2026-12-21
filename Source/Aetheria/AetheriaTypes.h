@@ -92,6 +92,10 @@ struct FS_StarNode : public FTableRowBase
 	/** Extra instability on leaps into this node (Act VII ash storms); 0 for the slice chart */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Star Node")
 	float HazardSurcharge = 0.0f;
+
+	/** Battles at this star are fought in this arena; empty = the Lantern Drift */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Star Node")
+	TSoftObjectPtr<UWorld> Arena;
 };
 
 /** A one-way leap lane between two star nodes (DT_LeapRoutes, row name From_To) */
@@ -362,6 +366,10 @@ struct FS_BattleGroup
 	/** Read the ship count from this campaign state instead of Count (SeverantAllies); missing or not a number: 0 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
 	FName CountFromState = NAME_None;
+
+	/** Reinforcement wave: enemy groups arrive this many seconds into the battle; 0 = present at the start */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	float ArriveAfterSeconds = 0.0f;
 };
 
 /** A battle definition (DT_Battles) */
@@ -405,6 +413,10 @@ struct FS_Battle : public FTableRowBase
 	/** Sequence played after the debrief of a victory, by the Captain's background (e.g. the Anchorage vault) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
 	TMap<E_Background, FName> BackgroundAftermath;
+
+	/** The arena this battle is always fought in; empty = the arena of the star it happens at */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Battle")
+	TSoftObjectPtr<UWorld> Arena;
 };
 
 /** DT_CrewProfiles row (row name = the officer's speaker name, e.g. TalaVane): who they are, and whether they are open to romance */

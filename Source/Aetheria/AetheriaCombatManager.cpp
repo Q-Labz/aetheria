@@ -709,3 +709,9 @@ AAetheriaTacticalController* AAetheriaCombatManager::GetTacticalController() con
 {
 	return Cast<AAetheriaTacticalController>(UGameplayStatics::GetPlayerController(this, 0));
 }
+
+// ---- Reinforcement waves (stubs until Task 4) ----
+bool AAetheriaCombatManager::HasPendingWaves() const { return PendingWaves.Num() > 0; }
+void AAetheriaCombatManager::SpawnDueWaves(float Seconds) {}
+void AAetheriaCombatManager::ArriveNextWave() {}
+void AAetheriaCombatManager::StageBattle(const FS_Battle& InBattle) {}

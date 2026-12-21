@@ -408,3 +408,16 @@ void AAetheriaTacticalController::OnZoom(const FInputActionValue& Value)
 		CommandPawn->Zoom(Value.Get<float>());
 	}
 }
+
+// ---- Helm and cinematic moments (stubs until Task 3/5) ----
+void AAetheriaTacticalController::SetHelm(bool bNewAtHelm) {}
+bool AAetheriaTacticalController::CanPlayCinematic(double RealNow) const { return false; }
+void AAetheriaTacticalController::PlayCinematic(AActor* Focus) {}
+void AAetheriaTacticalController::EndCinematic() {}
+void AAetheriaTacticalController::OnTakeHelm() {}
+void AAetheriaTacticalController::OnThrottle(const FInputActionValue& Value) {}
+void AAetheriaTacticalController::OnTurn(const FInputActionValue& Value) {}
+void AAetheriaTacticalController::OnFirePressed() {}
+void AAetheriaTacticalController::OnFireReleased() {}
+void AAetheriaTacticalController::OnAnyKeyDuringCinematic() {}
+void AAetheriaTacticalController::HandleCinematicEvent(AActor* Focus) {}
