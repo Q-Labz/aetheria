@@ -25,13 +25,24 @@
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",
-        "Count": 6,
+        "Count": 3,
         "bAllied": false,
         "bObjective": false,
         "RequiredFlag": "None",
         "ForbiddenFlag": "None",
         "RequiredStates": {},
         "CountFromState": "None"
+      },
+      {
+        "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",
+        "Count": 3,
+        "bAllied": false,
+        "bObjective": false,
+        "RequiredFlag": "None",
+        "ForbiddenFlag": "None",
+        "RequiredStates": {},
+        "CountFromState": "None",
+        "ArriveAfterSeconds": 60
       }
     ],
     "HoldSeconds": 0.0,
@@ -296,7 +307,8 @@
         "RequiredFlag": "None",
         "ForbiddenFlag": "None",
         "RequiredStates": {},
-        "CountFromState": "None"
+        "CountFromState": "None",
+        "ArriveAfterSeconds": 70
       },
       {
         "ShipClass": "/Game/Aetheria/Ships/BP_TitheInterceptor.BP_TitheInterceptor_C",

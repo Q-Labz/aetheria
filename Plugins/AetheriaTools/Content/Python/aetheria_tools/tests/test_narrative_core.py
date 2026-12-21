@@ -87,6 +87,19 @@ class NarrativeCoreTest(unittest.TestCase):
         data["DT_Sequences"][0]["Lines"][0]["Speaker"] = "Stranger"
         self.assertIn("unknown speaker 'Stranger'", "\n".join(core.validate(data)))
 
+    def test_wave_timing_is_checked(self):
+        data = copy.deepcopy(self.data)
+        group = data["DT_Battles"][0]["Groups"][0]
+        group["ArriveAfterSeconds"] = -5
+        self.assertIn("ArriveAfterSeconds must not be negative", "\n".join(core.validate(data)))
+        group["ArriveAfterSeconds"] = 60
+        group["bAllied"] = True
+        self.assertIn("allied groups cannot arrive as a wave", "\n".join(core.validate(data)))
+
+    def test_wave_timing_defaults_to_zero(self):
+        rows = json.loads(core.to_import_json([{"Name": "B", "Groups": [{"ShipClass": "X", "Count": 1}]}], "DT_Battles"))
+        self.assertEqual(rows[0]["Groups"][0]["ArriveAfterSeconds"], 0)
+
     def test_validate_reports_flag_nothing_sets(self):
         data = copy.deepcopy(self.data)
         data["DT_Sequences"][0]["Lines"][0]["RequiredFlag"] = "NeverSet"

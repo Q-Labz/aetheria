@@ -434,7 +434,8 @@
         "RequiredFlag": "None",
         "ForbiddenFlag": "None",
         "RequiredStates": {},
-        "CountFromState": "None"
+        "CountFromState": "None",
+        "ArriveAfterSeconds": 45
       }
     ],
     "HoldSeconds": 0.0,
