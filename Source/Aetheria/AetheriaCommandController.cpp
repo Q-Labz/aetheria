@@ -486,6 +486,12 @@ void AAetheriaCommandController::RunNode(FName Node)
 			return;
 		}
 	}
+	// a quiet star (its story spent): a distress call may come in; the Captain decides whether to answer
+	if (!GI->RollDistressCall(Node).IsNone())
+	{
+		ShowDistressCall();
+		return;
+	}
 	ContinueNode();
 }
 
@@ -553,6 +559,10 @@ void AAetheriaCommandController::OnCouncilChosen(FName Council, const FS_Council
 	if (GI)
 	{
 		GI->StoryFlags.Add(FName(*(TEXT("Council_") + Council.ToString())));
+		for (E_Speaker Who : GI->CompanionsAboard())
+		{
+			GI->TakeAboard(Who); // a council that set Companion_<Key>_Aboard: starting loyalty, once
+		}
 		GI->PendingBattleCouncil = Opt.StartBattle.IsNone() ? NAME_None : Council;
 	}
 	PendingNextCouncil = Opt.NextCouncil;
@@ -877,8 +887,16 @@ void AAetheriaCommandController::ResolveSurfaceOffer(bool bGoDown)
 	{
 		UE_LOG(LogAetheria, Error, TEXT("Surface mission %s has no level; holding the node's councils instead."), *Mission.ToString());
 	}
-	// Pull back: the node continues exactly as before, and the offer is not made again
-	GI->MarkSurfaceDeclined(Mission);
+	// Pull back: the node continues exactly as before, and the offer is not made again.
+	// A distress call or a personal mission only closes: another call may come, and a personal mission comes again later.
+	if (!Mission.IsNone() && Mission == GI->OpenRescue)
+	{
+		GI->CloseRescue();
+	}
+	else
+	{
+		GI->MarkSurfaceDeclined(Mission);
+	}
 	GI->PendingSurfaceMission = NAME_None;
 	GI->NextScreen = AetheriaFlow::StarMap;
 	ContinueNode();
@@ -892,8 +910,28 @@ void AAetheriaCommandController::ReturnFromSurface()
 	}
 	const FS_SurfaceMission* Row = GI->GetSurfaceMission(GI->PendingSurfaceMission);
 	const FName Debrief = !Row ? NAME_None : (GI->LastSurfaceRoute == E_SurfaceRoute::Quiet ? Row->DebriefQuiet : Row->DebriefFought);
+	if (GI->PendingSurfaceMission == GI->OpenRescue)
+	{
+		GI->CloseRescue();
+	}
 	GI->PendingSurfaceMission = NAME_None;
 	GI->NextScreen = AetheriaFlow::StarMap;
+	if (Row && Row->bRescue && !Row->SurvivorCouncil.IsNone())
+	{
+		// the survivors' fate is the Captain's to decide; the crew advise
+		PendingNextCouncil = Row->SurvivorCouncil;
+		if (!Debrief.IsNone())
+		{
+			PlaySequence(Debrief, TEXT("CouncilIntro"));
+		}
+		else
+		{
+			const FName Council = PendingNextCouncil;
+			PendingNextCouncil = NAME_None;
+			ShowDataCouncil(Council);
+		}
+		return;
+	}
 	if (!Debrief.IsNone())
 	{
 		PlaySequence(Debrief, TEXT("AfterArrival")); // then the node's councils, as before
@@ -935,4 +973,14 @@ void AAetheriaCommandController::OpenCrewTalk(FName Talk)
 	ShowDataCouncil(Row->Council); // after the outcome the node flow ends on the star map
 }
 
-void AAetheriaCommandController::ShowDistressCall() {}
+void AAetheriaCommandController::ShowDistressCall()
+{
+	if (GI && !GI->OpenRescue.IsNone() && GI->OpenRescueNode == GI->CurrentNode)
+	{
+		ShowSurfaceOffer(GI->OpenRescue); // its landing sequence carries the call; the offer screen follows
+	}
+	else
+	{
+		ContinueNode();
+	}
+}

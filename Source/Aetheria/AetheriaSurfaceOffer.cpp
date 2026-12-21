@@ -10,6 +10,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Components/PanelWidget.h"
 
 void UAetheriaSurfaceOffer::Setup(FName MissionID)
 {
@@ -20,12 +21,48 @@ void UAetheriaSurfaceOffer::Setup(FName MissionID)
 		if (const FS_SurfaceMission* Row = GI->GetSurfaceMission(MissionID); Row && !Row->Title.IsEmpty())
 		{
 			Title = Row->Title;
-			if (Row->bSideQuest && PullBackButton)
+			auto Relabel = [](UButton* Button, const TCHAR* Text)
 			{
-				if (UTextBlock* Label = Cast<UTextBlock>(PullBackButton->GetChildAt(0)))
+				if (UTextBlock* Label = Button ? Cast<UTextBlock>(Button->GetChildAt(0)) : nullptr)
 				{
-					Label->SetText(FText::FromString(TEXT("PULL BACK  -  hold course")));
+					Label->SetText(FText::FromString(Text));
 				}
+			};
+			if (Row->bRescue)
+			{
+				Relabel(GoDownButton, TEXT("ANSWER THE CALL  -  lead the rescue"));
+				Relabel(PullBackButton, TEXT("HOLD COURSE  -  leave the call unanswered"));
+			}
+			else if (Row->bSideQuest)
+			{
+				Relabel(PullBackButton, TEXT("PULL BACK  -  hold course"));
+			}
+		}
+		// a companion may come down as squadmate; the Captain chooses who, or no one
+		if (UAetheriaGameInstance* Campaign = const_cast<UAetheriaGameInstance*>(GI))
+		{
+			Campaign->Squadmate = NAME_None;
+			if (Campaign->CompanionsAboard().Num() > 0 && PullBackButton)
+			{
+				if (!BringButton)
+				{
+					using namespace AetheriaUI;
+					BringButton = MakeButton(WidgetTree, TEXT("BringButton"), TEXT("SQUADMATE: NONE"), 16);
+					if (UVerticalBox* Box = Cast<UVerticalBox>(PullBackButton->GetParent()))
+					{
+						AddToBox(Box, BringButton, FMargin(0.0f, 4.0f));
+					}
+					else if (UPanelWidget* Parent = PullBackButton->GetParent())
+					{
+						Parent->AddChild(BringButton);
+					}
+				}
+				BringButton->OnClicked.AddUniqueDynamic(this, &UAetheriaSurfaceOffer::HandleBring);
+				BringButton->SetVisibility(ESlateVisibility::Visible);
+			}
+			else if (BringButton)
+			{
+				BringButton->SetVisibility(ESlateVisibility::Collapsed);
 			}
 		}
 	}
@@ -94,4 +131,31 @@ void UAetheriaSurfaceOffer::HandlePullBack()
 	}
 }
 
-void UAetheriaSurfaceOffer::HandleBring() {}
+void UAetheriaSurfaceOffer::HandleBring()
+{
+	UAetheriaGameInstance* GI = Cast<UAetheriaGameInstance>(GetGameInstance());
+	if (bChosen || !GI)
+	{
+		return;
+	}
+	// cycle: no one, then each companion aboard
+	TArray<FName> Choices = { NAME_None };
+	for (E_Speaker Who : GI->CompanionsAboard())
+	{
+		Choices.Add(FName(*UAetheriaGameInstance::OfficerKey(Who)));
+	}
+	const int32 At = Choices.IndexOfByKey(GI->Squadmate);
+	GI->Squadmate = Choices[(At + 1) % Choices.Num()];
+	FString Name = TEXT("NONE");
+	for (E_Speaker Who : GI->CompanionsAboard())
+	{
+		if (FName(*UAetheriaGameInstance::OfficerKey(Who)) == GI->Squadmate)
+		{
+			Name = GI->SpeakerName(Who).ToString().ToUpper();
+		}
+	}
+	if (UTextBlock* Label = BringButton ? Cast<UTextBlock>(BringButton->GetChildAt(0)) : nullptr)
+	{
+		Label->SetText(FText::FromString(TEXT("SQUADMATE: ") + Name));
+	}
+}

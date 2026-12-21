@@ -3,6 +3,7 @@
 #include "AetheriaStarChartHolo.h"
 #include "AetheriaGameInstance.h"
 #include "AetheriaTypes.h"
+#include "AetheriaSurfaceTypes.h"
 #include "CineCameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -541,12 +542,16 @@ void AAetheriaStarChartHolo::RefreshMarkers(const UAetheriaGameInstance* Campaig
 	}
 	UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
 	UMaterialInterface* Look = LoadOr(NeutralMaterial, TEXT("/Game/Aetheria/Materials/Holo/MI_Holo_Cyan.MI_Holo_Cyan"));
+	UMaterialInterface* Distress = LoadOr(HostileMaterial, TEXT("/Game/Aetheria/Materials/Holo/MI_Holo_Red.MI_Holo_Red"));
 	for (const TPair<FName, TObjectPtr<UStaticMeshComponent>>& Pair : Nodes)
 	{
-		if (!Pair.Value || Campaign->LandingAvailable(Pair.Key).IsNone())
+		const FName Landing = Pair.Value ? Campaign->LandingAvailable(Pair.Key) : NAME_None;
+		if (Landing.IsNone())
 		{
 			continue;
 		}
+		const FS_SurfaceMission* Row = Campaign->GetSurfaceMission(Landing);
+		UMaterialInterface* MarkerLook = Row && Row->bRescue && Distress ? Distress : Look;
 		// a small inverted chevron over the star: a landing is on offer there
 		UStaticMeshComponent* Marker = NewObject<UStaticMeshComponent>(this);
 		Marker->SetupAttachment(Pair.Value);
@@ -556,9 +561,9 @@ void AAetheriaStarChartHolo::RefreshMarkers(const UAetheriaGameInstance* Campaig
 		Marker->SetRelativeScale3D(FVector(0.45f, 0.45f, 0.35f));
 		Marker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Marker->CastShadow = false;
-		if (Look)
+		if (MarkerLook)
 		{
-			Marker->SetMaterial(0, Look);
+			Marker->SetMaterial(0, MarkerLook);
 		}
 		Marker->RegisterComponent();
 		Markers.Add(Pair.Key, Marker);

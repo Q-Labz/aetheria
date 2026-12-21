@@ -15,10 +15,10 @@
 
 namespace AetheriaRescueTest
 {
-	struct FWorld
+	struct FRescueWorld
 	{
 		UWorld* World = nullptr;
-		FWorld()
+		FRescueWorld()
 		{
 			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("AetheriaRescueTestWorld"));
 			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
@@ -26,7 +26,7 @@ namespace AetheriaRescueTest
 			World->InitializeActorsForPlay(FURL());
 			World->BeginPlay();
 		}
-		~FWorld()
+		~FRescueWorld()
 		{
 			GEngine->DestroyWorldContext(World);
 			World->DestroyWorld(false);
@@ -187,7 +187,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaSquadNeverBlocksTest, "Aetheria.Squad.
 bool FAetheriaSquadNeverBlocksTest::RunTest(const FString& Parameters)
 {
 	using namespace AetheriaRescueTest;
-	FWorld TestWorld;
+	FRescueWorld TestWorld;
 	AAetheriaCompanionCharacter* Wren = TestWorld.World->SpawnActor<AAetheriaCompanionCharacter>(FVector(0, 0, 100), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("Spawned"), Wren))
 	{

@@ -6,9 +6,7 @@
     "RequiresBackground": false,
     "RequiredBackground": "SynodEnvoy",
     "LeaningDelta": 0,
-    "LoyaltyDeltas": {
-      "BrotherOstrin": 5
-    },
+    "LoyaltyDeltas": {},
     "InstabilityDelta": 0.0,
     "ChronoDelta": 0.0,
     "SetFlag": "None",

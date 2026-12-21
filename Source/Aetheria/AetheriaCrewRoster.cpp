@@ -38,9 +38,9 @@ void UAetheriaCrewRoster::Setup()
 	for (const FName& Name : Profiles->GetRowNames())
 	{
 		const FS_CrewProfile* Profile = Profiles->FindRow<FS_CrewProfile>(Name, TEXT("Roster"), false);
-		if (!Profile)
+		if (!Profile || (UAetheriaGameInstance::IsCompanion(Profile->Officer) && !GI->IsAboard(Profile->Officer)))
 		{
-			continue;
+			continue; // a companion is listed once the Captain has taken them aboard
 		}
 		const FString Who = GI->SpeakerName(Profile->Officer).ToString();
 		// where they stand: the bible's band, never the number

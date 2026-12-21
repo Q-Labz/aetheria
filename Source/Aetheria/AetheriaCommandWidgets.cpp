@@ -666,9 +666,9 @@ void UAetheriaStarMap::Refresh()
 	{
 		const FName Landing = GI->LandingAvailable(Shown);
 		const FS_SurfaceMission* Mission = Landing.IsNone() ? nullptr : GI->GetSurfaceMission(Landing);
-		LandingLine->SetText(Mission
-			? FText::FromString(FString::Printf(TEXT("%s: %s"), Mission->bSideQuest ? TEXT("SIDE LANDING AVAILABLE") : TEXT("LANDING AVAILABLE"), *Mission->Title.ToString()))
-			: FText::GetEmpty());
+		const TCHAR* Kind = !Mission ? TEXT("") : Mission->bRescue ? TEXT("DISTRESS CALL") : Landing == GI->OpenRescue ? TEXT("PERSONAL MISSION")
+			: Mission->bSideQuest ? TEXT("SIDE LANDING AVAILABLE") : TEXT("LANDING AVAILABLE");
+		LandingLine->SetText(Mission ? FText::FromString(FString::Printf(TEXT("%s: %s"), Kind, *Mission->Title.ToString())) : FText::GetEmpty());
 	}
 
 	float Cost = 0.0f, Projected = GI->Instability;
