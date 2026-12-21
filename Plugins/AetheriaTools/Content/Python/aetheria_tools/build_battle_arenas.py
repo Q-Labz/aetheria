@@ -17,15 +17,9 @@ MAPS = "/Game/Aetheria/Maps/"
 SOURCE = MAPS + "L_Combat_LanternDrift"
 ARENA_TAG = "Arena"
 
-ROCKS = [
-    "/Game/TemplesOfCambodia/Environment/BigRock_01/sm_BigRock_01_01",
-    "/Game/TemplesOfCambodia/Environment/BigRock_01/sm_BigRock_01_02",
-    "/Game/TemplesOfCambodia/Environment/BigRock_01/sm_BigRock_01_03",
-    "/Game/TemplesOfCambodia/Environment/BigRock_02/sm_BigRock_02_01",
-    "/Game/TemplesOfCambodia/Environment/BigRock_03/sm_BigRock_03_01",
-    "/Game/TemplesOfCambodia/Environment/BigRock_04/sm_BigRock_04_03",
-    "/Game/TemplesOfCambodia/Environment/BigRock_04/sm_BigRock_04_04",
-]
+# the project's own asteroid meshes: the TemplesOfCambodia boulders' geometry with every slot on MI_Arena_Asteroid,
+# so the arenas do not pull in that pack's 1.7 GB of jungle-stone textures
+ROCKS = [f"/Game/Aetheria/Environments/Asteroids/SM_Asteroid_{i:02d}" for i in range(7)]
 HULKS = [
     "/Game/Aetheria/Meshes/SM_TitheCruiser",
     "/Game/Aetheria/Meshes/SM_TitheCarrack",
@@ -36,7 +30,6 @@ HULKS = [
 ]
 PLANET = "/Game/Aetheria/Environments/SM_PlanetSphere"
 PLANET_MAT = "/Game/Aetheria/Environments/Materials/MI_Planet_GlassSea"
-NEBULA_MAT = "/Game/Nebula_VDB/Materials/MI_VDB_Nebula"
 HULL_DARK = "/Game/Aetheria/Materials/MI_HullDark_Hostile"
 ROCK_GREY = "/Game/Aetheria/Materials/MI_Arena_Asteroid"
 
@@ -161,18 +154,6 @@ def _graveyard():
     _grade(0.6, -0.5, (0.9, 0.95, 1.0))
 
 
-def _lantern_nebula():
-    """The Lantern Drift's refresh: a volumetric nebula below and behind the plane (Nebula_VDB)."""
-    for i, (at, scale, yaw) in enumerate((((6000, 9000, -9000), 140.0, 20.0), ((-9000, -11000, -12000), 170.0, -40.0))):
-        a = _actors().spawn_actor_from_class(unreal.HeterogeneousVolume, unreal.Vector(*at), unreal.Rotator(0, 0, yaw))
-        comp = a.get_component_by_class(unreal.HeterogeneousVolumeComponent)
-        comp.set_material(0, unreal.load_asset(NEBULA_MAT))
-        a.set_actor_scale3d(unreal.Vector(scale, scale, scale * 0.35))
-        a.set_actor_label(f"Arena_Nebula_{i}")
-        a.set_folder_path("Arena")
-        a.tags = [ARENA_TAG]
-
-
 ARENAS = {
     "L_Combat_AsteroidField": _asteroids,
     "L_Combat_PlanetEdge": _planet_edge,
@@ -196,10 +177,10 @@ def build(name):
 
 
 def refresh_lantern_drift():
+    """The Lantern Drift keeps its own scenery; this clears anything an earlier arena build added to it."""
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     les.load_level(SOURCE)
     _clear_arena()
-    _lantern_nebula()
     les.save_current_level()
     return SOURCE
 
