@@ -5,6 +5,7 @@
 #include "Components/AudioComponent.h"
 #include "AetheriaBeamVFX.h"
 #include "AetheriaGameInstance.h"
+#include "AetheriaCombatManager.h"
 #include "AetheriaMissile.h"
 #include "AetheriaPace.h"
 #include "AetheriaShipBar.h"
@@ -393,6 +394,14 @@ void AAetheriaShipBase::Die()
 	GetWorldTimerManager().ClearAllTimersForObject(this);
 	SpawnShipFX(DeathFX, GetActorLocation());
 	OnShipDestroyed.Broadcast(this);
+	if (bCapitalShip)
+	{
+		OnCapitalDestroyed.Broadcast(this);
+		if (AAetheriaCombatManager* Battle = Cast<AAetheriaCombatManager>(Manager))
+		{
+			Battle->OnCinematicEvent.Broadcast(this);
+		}
+	}
 
 	if (EngineAudio)
 	{

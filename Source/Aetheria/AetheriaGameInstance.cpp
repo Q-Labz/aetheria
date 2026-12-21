@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "AetheriaGameInstance.h"
+#include "AetheriaSaveGame.h"
 #include "Engine/DataTable.h"
 #include "Misc/PackageName.h"
 #include "Aetheria.h"
@@ -1085,5 +1086,16 @@ bool UAetheriaGameInstance::IsCompanion(E_Speaker Who) { return Who == E_Speaker
 
 // ---- Epic battles (stubs until Task 5/6) ----
 TSoftObjectPtr<UWorld> UAetheriaGameInstance::ResolveArena(FName Battle, FName Node) const { return TSoftObjectPtr<UWorld>(); }
-bool UAetheriaGameInstance::CinematicCamerasEnabled() const { return false; }
-void UAetheriaGameInstance::SetCinematicCameras(bool bOn) {}
+bool UAetheriaGameInstance::CinematicCamerasEnabled() const
+{
+	const UAetheriaSettingsSave* S = GetSettings();
+	return !S || S->bCinematicCameras;
+}
+
+void UAetheriaGameInstance::SetCinematicCameras(bool bOn)
+{
+	if (UAetheriaSettingsSave* S = GetSettings())
+	{
+		S->bCinematicCameras = bOn; // written with the other settings when the menu closes
+	}
+}

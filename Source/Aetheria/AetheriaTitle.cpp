@@ -426,7 +426,10 @@ void UAetheriaSettingsMenu::BuildDefaultLayout()
 	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("QualityRow"), TEXT("Graphics quality"), QualityBox), FMargin(0.0f, 5.0f));
 	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("ResolutionRow"), TEXT("Resolution"), ResolutionBox), FMargin(0.0f, 5.0f));
 	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("WindowModeRow"), TEXT("Window mode"), WindowModeBox), FMargin(0.0f, 5.0f));
-	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("VSyncRow"), TEXT("VSync"), VSyncBox), FMargin(0.0f, 5.0f, 0.0f, 18.0f));
+	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("VSyncRow"), TEXT("VSync"), VSyncBox), FMargin(0.0f, 5.0f));
+	// read and written by name (no member): set on open, saved on Back with the other settings
+	UCheckBox* CinematicBox = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(), TEXT("CinematicBox"));
+	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("CinematicRow"), TEXT("Cinematic cameras"), CinematicBox), FMargin(0.0f, 5.0f, 0.0f, 18.0f));
 	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("MasterRow"), TEXT("Master volume"), MasterSlider), FMargin(0.0f, 5.0f));
 	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("MusicRow"), TEXT("Music volume"), MusicSlider), FMargin(0.0f, 5.0f));
 	AddToBox(Box, AetheriaTitleUI::MakeRow(WidgetTree, TEXT("EffectsRow"), TEXT("Effects volume"), EffectsSlider), FMargin(0.0f, 5.0f));
@@ -496,6 +499,11 @@ void UAetheriaSettingsMenu::NativeConstruct()
 		const EWindowMode::Type Mode = Settings ? Settings->GetFullscreenMode() : EWindowMode::WindowedFullscreen;
 		WindowModeBox->SetSelectedIndex(Mode == EWindowMode::Fullscreen ? 0 : Mode == EWindowMode::WindowedFullscreen ? 1 : 2);
 		WindowModeBox->OnSelectionChanged.AddUniqueDynamic(this, &UAetheriaSettingsMenu::HandleWindowMode);
+	}
+	if (UCheckBox* CinematicBox = WidgetTree ? Cast<UCheckBox>(WidgetTree->FindWidget(TEXT("CinematicBox"))) : nullptr)
+	{
+		const UAetheriaGameInstance* Campaign = GetAetheriaGameInstance();
+		CinematicBox->SetIsChecked(!Campaign || Campaign->CinematicCamerasEnabled());
 	}
 	if (VSyncBox)
 	{
@@ -609,6 +617,10 @@ void UAetheriaSettingsMenu::HandleBack()
 {
 	if (UAetheriaGameInstance* GI = GetAetheriaGameInstance())
 	{
+		if (const UCheckBox* CinematicBox = WidgetTree ? Cast<UCheckBox>(WidgetTree->FindWidget(TEXT("CinematicBox"))) : nullptr)
+		{
+			GI->SetCinematicCameras(CinematicBox->IsChecked());
+		}
 		GI->SaveSettings();
 	}
 	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
