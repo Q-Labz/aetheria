@@ -329,6 +329,10 @@ void AAetheriaCommandController::OnSequenceDone()
 			ContinueNode(); // the offer stays open for a later visit; nothing is declined on the player's behalf
 		}
 	}
+	else if (After == TEXT("ToMap"))
+	{
+		ShowStarMap();
+	}
 	else if (After == TEXT("CouncilIntro"))
 	{
 		const FName Council = PendingNextCouncil;
@@ -553,6 +557,24 @@ void AAetheriaCommandController::OnCouncilChosen(FName Council, const FS_Council
 	}
 	PendingNextCouncil = Opt.NextCouncil;
 	PendingStartBattle = Opt.StartBattle;
+	// a crew talk is held from the star map and goes back to it: it never resumes the node's flow
+	// (a pending council or landing pitch at the fleet's star would otherwise take over after a private talk)
+	bool bTalk = false;
+	if (const UDataTable* Talks = GI ? GI->GetCrewTalks() : nullptr)
+	{
+		for (const FName& Name : Talks->GetRowNames())
+		{
+			const FS_CrewTalk* Talk = Talks->FindRow<FS_CrewTalk>(Name, TEXT("OnCouncilChosen"), false);
+			bTalk |= Talk && Talk->Council == Council;
+		}
+	}
+	if (bTalk)
+	{
+		PendingNextCouncil = NAME_None;
+		PendingStartBattle = NAME_None;
+		PlayLines(Opt.Outcome, TEXT("ToMap"));
+		return;
+	}
 	PlayLines(Opt.Outcome, TEXT("AfterCouncil"));
 }
 
@@ -887,6 +909,7 @@ void AAetheriaCommandController::ReturnFromSurface()
 void AAetheriaCommandController::ShowCrewRoster()
 {
 	UWidgetLayoutLibrary::RemoveAllWidgets(this);
+	ShowShot(Director ? Director->CouncilShot : NAME_None); // also takes the chart out of reach behind the roster
 	if (UAetheriaCrewRoster* Roster = CreateWidget<UAetheriaCrewRoster>(this, UAetheriaCrewRoster::StaticClass()))
 	{
 		Roster->AddToViewport();

@@ -881,6 +881,15 @@ TArray<FName> UAetheriaGameInstance::AvailableCrewTalks(E_Speaker Officer) const
 		}
 		if (bOk)
 		{
+			// only a talk that can actually be held: its council and at least one option must load
+			// (a stale or renamed table would otherwise open an empty council with no way back)
+			const UDataTable* Defs = CouncilsTable.LoadSynchronous();
+			const FS_CouncilDef* Def = Defs ? Defs->FindRow<FS_CouncilDef>(Talk->Council, TEXT("AvailableCrewTalks"), false) : nullptr;
+			const UDataTable* Options = Def ? Def->Options.LoadSynchronous() : nullptr;
+			bOk = Options && Options->GetRowNames().Num() > 0;
+		}
+		if (bOk)
+		{
 			Out.Add(Name);
 		}
 	}

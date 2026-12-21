@@ -199,4 +199,31 @@ bool FAetheriaSideNoForkTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAetheriaBondsDeadTalkHidden, "Aetheria.Bonds.DeadTalkIsHidden",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FAetheriaBondsDeadTalkHidden::RunTest(const FString& Parameters)
+{
+	using namespace AetheriaBondsTest;
+	UAetheriaGameInstance* GI = Campaign(65);
+	// a talk row whose council is missing from DT_Councils (a stale or renamed table) must not be offered:
+	// the roster would show a button that opens an empty council with no way back
+	UDataTable* Talks = NewObject<UDataTable>(GetTransientPackage());
+	Talks->RowStruct = FS_CrewTalk::StaticStruct();
+	FS_CrewTalk Ghost;
+	Ghost.Officer = E_Speaker::TalaVane;
+	Ghost.Council = TEXT("Talk_NoSuchCouncil");
+	Ghost.bAlwaysAvailable = true;
+	Talks->AddRow(TEXT("Ghost"), Ghost);
+	FS_CrewTalk Real;
+	Real.Officer = E_Speaker::TalaVane;
+	Real.Council = TEXT("Talk_TalaSteady");
+	Real.MinLoyalty = 20;
+	Talks->AddRow(TEXT("TalaSteady"), Real);
+	GI->CrewTalksTable = Talks;
+	const TArray<FName> Offered = GI->AvailableCrewTalks(E_Speaker::TalaVane);
+	TestFalse(TEXT("A talk with no council is not offered"), Offered.Contains(FName(TEXT("Ghost"))));
+	TestTrue(TEXT("A talk with a council still is"), Offered.Contains(FName(TEXT("TalaSteady"))));
+	return true;
+}
+
 #endif
