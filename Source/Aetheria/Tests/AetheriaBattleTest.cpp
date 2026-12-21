@@ -7,9 +7,12 @@
 #include "AetheriaShipBase.h"
 #include "AetheriaTacticalController.h"
 #include "Engine/DamageEvents.h"
+#include "CoreGlobals.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,9 +36,27 @@ namespace AetheriaBattleTest
 		}
 		void Run(float Seconds, float Step = 1.0f / 60.0f)
 		{
+			// test worlds do not tick their actors: advance timers and every live actor by hand
 			for (float T = 0.0f; T < Seconds; T += Step)
 			{
-				World->Tick(LEVELTICK_All, Step);
+				++GFrameCounter; // the timer manager ticks once per engine frame
+				World->GetTimerManager().Tick(Step);
+				TArray<AActor*> Live;
+				for (TActorIterator<AActor> It(World); It; ++It)
+				{
+					if (IsValid(*It) && !It->IsActorBeingDestroyed() && It->IsActorTickEnabled()
+						&& (It->IsA<AAetheriaShipBase>() || It->IsA<AAetheriaMissile>()))
+					{
+						Live.Add(*It);
+					}
+				}
+				for (AActor* A : Live)
+				{
+					if (IsValid(A) && !A->IsActorBeingDestroyed())
+					{
+						A->Tick(Step);
+					}
+				}
 			}
 		}
 	};
@@ -43,10 +64,15 @@ namespace AetheriaBattleTest
 	AAetheriaShipBase* Ship(UWorld* World, const FVector& At, E_Faction Faction, float Yaw = 0.0f)
 	{
 		AAetheriaShipBase* S = World->SpawnActor<AAetheriaShipBase>(At, FRotator(0.0f, Yaw, 0.0f));
+		if (S && !S->HasActorBegunPlay())
+		{
+			S->DispatchBeginPlay();
+		}
 		if (S)
 		{
 			S->Faction = Faction;
 			S->AggroRange = 0.0f; // no AI wandering unless a test asks for it
+			S->WeaponDamage = 0.0f; // guns fire (shots counted) but only missiles do damage in these tests
 		}
 		return S;
 	}
@@ -54,6 +80,10 @@ namespace AetheriaBattleTest
 	AAetheriaMissile* Missile(UWorld* World, AAetheriaShipBase* From, AAetheriaShipBase* At, float Damage)
 	{
 		AAetheriaMissile* M = World->SpawnActor<AAetheriaMissile>(From->GetActorLocation(), FRotator::ZeroRotator);
+		if (M && !M->HasActorBegunPlay())
+		{
+			M->DispatchBeginPlay();
+		}
 		if (M)
 		{
 			M->Launch(From, At, Damage);

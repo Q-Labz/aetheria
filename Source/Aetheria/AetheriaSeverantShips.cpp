@@ -164,6 +164,9 @@ AAetheriaEmitterFrigate::AAetheriaEmitterFrigate()
 
 AAetheriaLastSilence::AAetheriaLastSilence()
 {
+	bCapitalShip = true;
+	MissileSalvo = 3;
+	MissileInterval = 5.0f;
 	DisplayName = FText::FromString(TEXT("The Last Silence"));
 	bHasSilenceEmitter = true;
 	bTargetsFlagship = true;
@@ -208,6 +211,9 @@ AAetheriaBastionPylon::AAetheriaBastionPylon()
 
 AAetheriaSeverantBastion::AAetheriaSeverantBastion()
 {
+	bCapitalShip = true;
+	MissileSalvo = 4;
+	MissileInterval = 7.0f;
 	DisplayName = FText::FromString(TEXT("The Severant Bastion"));
 	MaxHull = 9000.0f;
 	MaxShield = 0.0f;

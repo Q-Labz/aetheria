@@ -66,6 +66,9 @@ float AAetheriaGraftedShip::TakeDamage(float DamageAmount, const FDamageEvent& D
 
 AAetheriaGraftedCruiser::AAetheriaGraftedCruiser()
 {
+	bCapitalShip = true;
+	MissileSalvo = 3;
+	MissileInterval = 6.0f;
 	DisplayName = FText::FromString(TEXT("Grafted Tithe cruiser"));
 	MaxHull = 4000.0f;
 	MaxShield = 1500.0f;
@@ -211,6 +214,9 @@ void AAetheriaTitheCollector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 AAetheriaWritOfSector7::AAetheriaWritOfSector7()
 {
+	bCapitalShip = true;
+	MissileSalvo = 4;
+	MissileInterval = 6.0f;
 	DisplayName = FText::FromString(TEXT("Writ of Sector 7"));
 	MaxHull = 12000.0f;
 	MaxShield = 3000.0f;
@@ -376,6 +382,7 @@ AAetheriaForgePylon::AAetheriaForgePylon()
 
 AAetheriaGraftForge::AAetheriaGraftForge()
 {
+	bCapitalShip = true;
 	DisplayName = FText::FromString(TEXT("The Graft Forge crucible"));
 	MaxHull = 8000.0f;
 	// the whole forge at half size: the crucible ring sits on the combat plane
