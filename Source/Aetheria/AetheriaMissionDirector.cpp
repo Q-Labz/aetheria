@@ -183,3 +183,5 @@ AAetheriaMissionDirector* AAetheriaMissionDirector::Find(const UObject* WorldCon
 	}
 	return nullptr;
 }
+
+void AAetheriaMissionDirector::PlaceSquadmate() {}

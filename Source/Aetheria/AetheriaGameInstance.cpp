@@ -913,3 +913,14 @@ FString UAetheriaGameInstance::OfficerKey(E_Speaker Officer)
 {
 	return StaticEnum<E_Speaker>()->GetNameStringByValue(static_cast<int64>(Officer));
 }
+
+// ---- Rescues and companions (filled in by the rescues plan, Task 3) ----
+
+bool UAetheriaGameInstance::IsStoryStar(FName Node) const { return true; }
+FName UAetheriaGameInstance::RollDistressCall(FName Node) { return NAME_None; }
+void UAetheriaGameInstance::CloseRescue() {}
+void UAetheriaGameInstance::TakeAboard(E_Speaker Survivor) {}
+void UAetheriaGameInstance::LeaveBehind(E_Speaker Survivor) {}
+bool UAetheriaGameInstance::IsAboard(E_Speaker Who) const { return false; }
+TArray<E_Speaker> UAetheriaGameInstance::CompanionsAboard() const { return {}; }
+bool UAetheriaGameInstance::IsCompanion(E_Speaker Who) { return Who == E_Speaker::WrenHollis || Who == E_Speaker::BrotherOstrin; }

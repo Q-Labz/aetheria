@@ -934,3 +934,5 @@ void AAetheriaCommandController::OpenCrewTalk(FName Talk)
 	}
 	ShowDataCouncil(Row->Council); // after the outcome the node flow ends on the star map
 }
+
+void AAetheriaCommandController::ShowDistressCall() {}

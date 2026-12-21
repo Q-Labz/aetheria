@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "AetheriaTypes.h"
 #include "AetheriaSurfaceTypes.generated.h"
 
 /** Which way the Captain went at a mission's fork */
@@ -39,6 +40,18 @@ struct FS_SurfaceMission : public FTableRowBase
 	/** An optional side landing (marked on the chart), not part of the main story */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface Mission")
 	bool bSideQuest = false;
+
+	/** A rescue template: rolled as a distress call at a quiet star, never placed on the chart by a node event */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface")
+	bool bRescue = false;
+
+	/** The named survivor a rescue can bring aboard (Narrator: unnamed survivors, no companion) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface")
+	E_Speaker Survivor = E_Speaker::Narrator;
+
+	/** Council held after the rescue's debrief: the Captain decides what becomes of the survivors */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface")
+	FName SurvivorCouncil = NAME_None;
 
 	/** The surface level the mission plays in */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Surface Mission")

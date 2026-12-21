@@ -184,6 +184,56 @@ public:
 	/** Speaker name used in flags and table rows, e.g. TalaVane */
 	static FString OfficerKey(E_Speaker Officer);
 
+	// ---- Rescues and companions ----
+
+	/** The distress call open now (a DT_SurfaceMissions rescue row) and the star it was picked up at */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Rescue")
+	FName OpenRescue = NAME_None;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Rescue")
+	FName OpenRescueNode = NAME_None;
+
+	/** Seed and count of distress rolls this campaign (a reload rolls the same calls) */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Rescue")
+	int32 RescueSeed = 0;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Rescue")
+	int32 RescueRolls = 0;
+
+	/** Chance of a distress call on arrival at a quiet star */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Rescue")
+	float RescueChance = 0.35f;
+
+	/** The companion brought down on the next ground mission (OfficerKey), None for none */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category="Rescue")
+	FName Squadmate = NAME_None;
+
+	/** True for a star whose node event carries story (arrival sequence, flags, councils or a landing) */
+	UFUNCTION(BlueprintPure, Category="Rescue")
+	bool IsStoryStar(FName Node) const;
+
+	/** Rolls a distress call at a quiet star; returns the rescue template or None. Never stacks a second call. */
+	UFUNCTION(BlueprintCallable, Category="Rescue")
+	FName RollDistressCall(FName Node);
+
+	UFUNCTION(BlueprintCallable, Category="Rescue")
+	void CloseRescue();
+
+	UFUNCTION(BlueprintCallable, Category="Rescue")
+	void TakeAboard(E_Speaker Survivor);
+
+	UFUNCTION(BlueprintCallable, Category="Rescue")
+	void LeaveBehind(E_Speaker Survivor);
+
+	UFUNCTION(BlueprintPure, Category="Rescue")
+	bool IsAboard(E_Speaker Who) const;
+
+	UFUNCTION(BlueprintPure, Category="Rescue")
+	TArray<E_Speaker> CompanionsAboard() const;
+
+	/** True for the companions recruited from rescues */
+	static bool IsCompanion(E_Speaker Who);
+
 	// ---- Data ----
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Data")

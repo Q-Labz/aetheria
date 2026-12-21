@@ -93,3 +93,5 @@ void UAetheriaSurfaceOffer::HandlePullBack()
 		PC->ResolveSurfaceOffer(false);
 	}
 }
+
+void UAetheriaSurfaceOffer::HandleBring() {}

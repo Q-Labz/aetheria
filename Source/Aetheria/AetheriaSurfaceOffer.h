@@ -20,6 +20,8 @@ public:
 	UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> TitleText;
 	UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UButton> GoDownButton;
 	UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UButton> PullBackButton;
+	/** Cycles the squadmate: none, then each companion aboard */
+	UPROPERTY(BlueprintReadOnly, meta=(BindWidgetOptional)) TObjectPtr<UButton> BringButton;
 
 protected:
 
@@ -30,6 +32,7 @@ private:
 
 	UFUNCTION() void HandleGoDown();
 	UFUNCTION() void HandlePullBack();
+	UFUNCTION() void HandleBring();
 
 	FName Mission = NAME_None;
 	bool bChosen = false;

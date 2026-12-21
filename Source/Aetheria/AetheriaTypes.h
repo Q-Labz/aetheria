@@ -39,7 +39,10 @@ enum class E_Speaker : uint8
 	CoreArchitect,
 	CommanderVance,
 	WardenKesh,
-	ExarchIthane
+	ExarchIthane,
+	// companions recruited from rescues [NEW]; appended so saved values keep their numbers
+	WrenHollis,
+	BrotherOstrin
 };
 
 /** Side a ship fights for */
